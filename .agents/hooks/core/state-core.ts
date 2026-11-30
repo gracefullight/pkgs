@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { validateEventPayload } from "./event-contract.ts";
 import {
   ensureProfile,
   ensureSessionStorage,
@@ -62,6 +63,7 @@ export type EventKind =
   | "skill.proposal.created"
   | "skill.proposal.gated"
   | "skill.evolution.completed"
+  | "skill.routed"
   | "session.ended";
 
 export interface LastSessionMarker {
@@ -163,19 +165,57 @@ export function atomicWriteJson(path: string, value: unknown): void {
   fsyncParent(path);
 }
 
+/**
+ * Preserve a corrupt index for forensics instead of silently discarding every
+ * active session. Best-effort: a concurrent reader may win the rename; the
+ * loser still falls back to the default index.
+ */
+function quarantineCorruptIndex(path: string): void {
+  const target = `${path}.corrupt-${Date.now()}`;
+  try {
+    renameSync(path, target);
+    process.stderr.write(
+      `[oma] _index.json was corrupt; quarantined to ${target}\n`,
+    );
+  } catch {
+    process.stderr.write(
+      "[oma] _index.json is corrupt and could not be quarantined; resetting\n",
+    );
+  }
+  process.stderr.write(
+    "[oma]   hint: run 'oma state repair' to re-derive active pointers from events\n",
+  );
+}
+
 export function readIndex(projectDir: string): StateIndex {
   const path = readableIndexPath(projectDir);
   if (!existsSync(path)) return defaultIndex();
+  let raw: string;
   try {
-    const parsed = JSON.parse(
-      readFileSync(path, "utf-8"),
-    ) as Partial<StateIndex>;
+    raw = readFileSync(path, "utf-8");
+  } catch {
+    // Transient read error (not provably corrupt) — do not quarantine.
+    return defaultIndex();
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<StateIndex> | null;
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      (parsed.active !== undefined &&
+        (typeof parsed.active !== "object" ||
+          parsed.active === null ||
+          Array.isArray(parsed.active)))
+    ) {
+      throw new Error("invalid index shape");
+    }
     return {
       schemaVersion: INDEX_SCHEMA_VERSION,
       active: parsed.active ?? {},
       lastSession: parsed.lastSession,
     };
   } catch {
+    quarantineCorruptIndex(path);
     return defaultIndex();
   }
 }
@@ -227,6 +267,34 @@ export function setActiveSession(
   });
 }
 
+/**
+ * Claim an active-session slot WITHOUT stomping a live different session
+ * (M12c). Unconditional setActiveSession on every matched workflow let two
+ * simultaneous sessions clobber each other's pointer. The claim decision runs
+ * inside the index lock; `isLive` is injected by the caller (keyword-detector
+ * derives it from the session's events.jsonl) so this module stays agnostic.
+ * The non-claiming session still gets its own sid + session.created event.
+ *
+ * Returns true when the slot was claimed (empty, stale, or already ours).
+ */
+export function claimActiveSession(
+  projectDir: string,
+  category: string,
+  sid: string,
+  isLive: (existingSid: string) => boolean,
+): boolean {
+  sessionDir(projectDir, sid);
+  let claimed = false;
+  updateIndex(projectDir, (index) => {
+    const current = index.active[category];
+    if (!current || current === sid || !isLive(current)) {
+      index.active[category] = sid;
+      claimed = true;
+    }
+  });
+  return claimed;
+}
+
 export function setLastSession(
   projectDir: string,
   vendor: string,
@@ -242,9 +310,19 @@ export function emitEvent(
   sid: string,
   event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
 ): OmaEvent {
-  return withSessionWriteLock(projectDir, sid, () =>
+  const enriched = withSessionWriteLock(projectDir, sid, () =>
     appendEvent(projectDir, sid, event),
   );
+  // Migration acquires index before session. Release the session lock before
+  // updating the index so a concurrent migration can finish its path switch.
+  if (enriched.kind === "session.ended") {
+    updateIndex(projectDir, (index) => {
+      for (const [category, activeSid] of Object.entries(index.active)) {
+        if (activeSid === sid) delete index.active[category];
+      }
+    });
+  }
+  return enriched;
 }
 
 function appendEvent(
@@ -252,6 +330,12 @@ function appendEvent(
   sid: string,
   event: Omit<Partial<OmaEvent>, "sid"> & { kind: string },
 ): OmaEvent {
+  const payloadIssues = validateEventPayload(event.kind, event.payload);
+  if (payloadIssues.length) {
+    throw new Error(
+      `Invalid ${event.kind} event payload: ${payloadIssues.join("; ")}`,
+    );
+  }
   const enriched: OmaEvent = {
     eventId: event.eventId ?? createEventId(),
     ts: event.ts ?? new Date().toISOString(),
@@ -284,6 +368,8 @@ function appendEvent(
   if (
     event.kind === "session.created" ||
     event.kind === "workflow.phase" ||
+    event.kind === "gate.passed" ||
+    event.kind === "gate.failed" ||
     event.kind === "session.ended"
   ) {
     refreshMetaUnlocked(projectDir, sid);
@@ -347,7 +433,7 @@ export function deriveMeta(sid: string, events: OmaEvent[]): SessionMeta {
       meta.gatesPassedBy.push({ ts: event.ts, ...(event.payload ?? {}) });
     } else if (event.kind === "session.ended") {
       const status = event.payload?.status;
-      meta.status = status === "failed" ? "failed" : "completed";
+      if (status === "failed" || status === "completed") meta.status = status;
     }
   }
   return meta;
@@ -369,6 +455,25 @@ function refreshMetaUnlocked(projectDir: string, sid: string): SessionMeta {
   return meta;
 }
 
+/**
+ * Home override the vendor process runs under, as an event payload fragment.
+ * Launchers such as Orca give each account its own home, so a vendor session's
+ * transcript is only reachable later if the event records where it lives.
+ */
+export function vendorHomePayload(
+  vendor: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): { vendorHome?: string } {
+  const home =
+    vendor === "codex"
+      ? env.CODEX_HOME
+      : vendor === "claude"
+        ? env.CLAUDE_CONFIG_DIR
+        : undefined;
+  const trimmed = home?.trim();
+  return trimmed ? { vendorHome: trimmed } : {};
+}
+
 export function activateWorkflowSession(args: {
   projectDir: string;
   workflow: string;
@@ -383,6 +488,10 @@ export function activateWorkflowSession(args: {
     kind: "session.created",
     vendor: args.vendor,
     vendorSid: args.vendorSid,
-    payload: { workflow: args.workflow, category },
+    payload: {
+      workflow: args.workflow,
+      category,
+      ...vendorHomePayload(args.vendor),
+    },
   });
 }

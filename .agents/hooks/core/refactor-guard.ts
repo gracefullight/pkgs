@@ -35,11 +35,22 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { agyConversationId, agyProjectDir, isAgyInput } from "./agy-input.ts";
+import {
+  agyConversationId,
+  agyProjectDir,
+  isAgyInput,
+  isAgyNonBlockingStopReason,
+} from "./agy-input.ts";
 import { toPosixPath } from "./fs-utils.ts";
 import { makeBlockOutput } from "./hook-output.ts";
 import { atomicWriteJson } from "./state-marker.ts";
-import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
+import type {
+  HandlerCtx,
+  HandlerResult,
+  HookConfig,
+  HookInput,
+  Vendor,
+} from "./types.ts";
 import { getProjectDir } from "./vendor-detect.ts";
 
 // --- Defaults ---
@@ -84,7 +95,9 @@ const EDIT_TOOLS = new Set([
   "hashline_edit", // grok (args.path)
   "create_file", // grok
   "str_replace", // grok
+  "search_replace", // grok standard toolset (Edit/Write alias target)
   "fs_write", // kiro
+  "fs_append", // kiro V3
 ]);
 
 /** Extensions the guard treats as refactorable source code. */
@@ -153,10 +166,38 @@ function scalarValue(raw: string): string {
 }
 
 /**
+ * Read `refactor_guard` from the config `oma hook run` loaded (CUE and local
+ * overlays included). Accepts the same YAML 1.1 boolean spellings as the
+ * standalone reader so a value never flips meaning between the two paths.
+ */
+export function guardConfigFromConfig(config: HookConfig): GuardConfig {
+  const result: GuardConfig = { enabled: false, maxLines: DEFAULT_MAX_LINES };
+  const block = config.refactor_guard;
+  if (!block || typeof block !== "object" || Array.isArray(block)) {
+    return result;
+  }
+  const { enabled, max_lines: maxLines } = block as Record<string, unknown>;
+  result.enabled =
+    enabled === true ||
+    (typeof enabled === "string" && /^(true|yes|on)$/i.test(enabled.trim()));
+  if (typeof maxLines === "number" && Number.isInteger(maxLines)) {
+    if (maxLines >= 0) result.maxLines = maxLines;
+  } else if (typeof maxLines === "string" && /^\d+$/.test(maxLines.trim())) {
+    result.maxLines = Number.parseInt(maxLines, 10);
+  }
+  return result;
+}
+
+/**
  * Extract `enabled` / `max_lines` from the `refactor_guard:` block of
  * oma-config.yaml without a yaml dependency — core handlers stay standalone.
+ * `config` (from `oma hook run`) replaces the file read when present.
  */
-export function loadGuardConfig(projectDir: string): GuardConfig {
+export function loadGuardConfig(
+  projectDir: string,
+  config?: HookConfig,
+): GuardConfig {
+  if (config) return guardConfigFromConfig(config);
   // Forced refactoring is opt-in: enabled stays false until the project sets
   // `refactor_guard.enabled: true` in oma-config.yaml.
   const defaults: GuardConfig = { enabled: false, maxLines: DEFAULT_MAX_LINES };
@@ -267,8 +308,9 @@ export function resolveEditedPaths(
     toolInput.filePath ??
     toolInput.notebook_path ??
     toolInput.path ??
-    // antigravity tool args use PascalCase (write_to_file /
-    // replace_file_content carry TargetFile — verified from the agy binary).
+    // antigravity tool args use PascalCase (`write_file` / `edit_file` carry
+    // `Path`; Cortex `write_to_file` / `replace_file_content` carry `TargetFile`).
+    toolInput.Path ??
     toolInput.TargetFile;
   return typeof cand === "string" && cand.length > 0 ? [cand] : [];
 }
@@ -303,12 +345,16 @@ function recordTouched(
   input: HookInput & { kind: "post_tool" },
   ctx: HandlerCtx,
 ): null {
-  const { toolName, toolInput, cwd: projectDir } = input;
+  const { toolName, toolInput } = input;
+  // Config and state live at the resolved project root; a relative tool path
+  // is relative to the session's working directory (the payload cwd).
+  const projectDir = ctx.cwd || input.cwd;
   if (!projectDir) return null;
+  const sessionCwd = input.cwd || projectDir;
   if (!EDIT_TOOLS.has(toolName.toLowerCase())) return null;
 
   // Opt-in gate — with the default (disabled) config nothing below runs.
-  const config = loadGuardConfig(projectDir);
+  const config = loadGuardConfig(projectDir, ctx.config);
   if (!config.enabled) return null;
 
   const sid = ctx.sid ?? "unknown";
@@ -316,7 +362,7 @@ function recordTouched(
   for (const rawPath of resolveEditedPaths(toolName, toolInput)) {
     const absPath = isAbsolute(rawPath)
       ? rawPath
-      : resolve(projectDir, rawPath);
+      : resolve(sessionCwd, rawPath);
     const relPath = toPosixPath(relative(projectDir, absPath));
     if (!isRefactorableFile(relPath)) continue;
     if (!existsSync(absPath)) continue;
@@ -344,10 +390,10 @@ function enforceOnStop(
   input: HookInput & { kind: "stop" },
   ctx: HandlerCtx,
 ): HandlerResult | null {
-  const projectDir = input.cwd;
+  const projectDir = ctx.cwd || input.cwd;
   if (!projectDir) return null;
 
-  const config = loadGuardConfig(projectDir);
+  const config = loadGuardConfig(projectDir, ctx.config);
   if (!config.enabled) return null;
 
   const sid = ctx.sid ?? "unknown";
@@ -513,6 +559,9 @@ function main() {
       agyProjectDir(parsed) || ((parsed.cwd as string | undefined) ?? "");
     const sid = agyConversationId(parsed) ?? undefined;
     const isPostTool = typeof toolCall?.name === "string";
+    if (!isPostTool && isAgyNonBlockingStopReason(parsed)) {
+      process.exit(0);
+    }
     const hookInput: HookInput = isPostTool
       ? {
           kind: "post_tool",

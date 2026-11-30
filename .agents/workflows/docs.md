@@ -4,7 +4,6 @@ description: Documentation drift detection and sync via `oma-docs`. Verify mode 
 disable-model-invocation: true
 ---
 
-- **Response language follows `language` setting in `.agents/oma-config.yaml` if configured.**
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
 - **Sync is proposal-only unless edits are authorized.** Follow the execution policy: an explicit request to update the scoped docs authorizes those patches; otherwise present proposals and obtain authorization before applying.
 - **Never modify `.agents/` definitions.** SSOT protection covers skills, workflows, rules, agents, and config, in all modes. Generated artifacts under `.agents/results/` and `.agents/state/` are not SSOT — never delete them to "restore" protection.
@@ -18,7 +17,7 @@ disable-model-invocation: true
 
 ## L1 Decision Events
 
-Emit required L1 decisions by calling `oma state emit` directly, as documented in `.agents/skills/_shared/runtime/event-spec.md`.
+Emit required L1 decisions by calling `oma state emit` directly, as documented in the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md`.
 
 ---
 
@@ -149,11 +148,11 @@ For each candidate doc:
    [y] apply  [n] skip  [d] show diff  [s] show full proposal
    ```
 
-5. Before applying or skipping each patch, emit and verify the required patch approval decision. Substitute the actual doc path, intended action, and authorization source (existing request or new choice); do not emit the literal template:
+5. Before applying or skipping each patch, emit and verify its actual action and authorization source. Bind `instanceId` to the doc path plus patch revision (a diff hash or proposal revision); a previous patch for the same file cannot authorize the current patch. Existing scoped edit authorization remains sufficient:
 
    ```bash
-   oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","decision":"<apply|skip>: <doc path>","rationale":"<existing scoped edit request or new user choice authorizing this action>"}'
-   oma state verify --workflow docs --checkpoint sync-patch-approval
+   oma state emit "decision.made" '{"subject":"docs.sync-patch-approval","instanceId":"<doc path>@<patch revision>","decision":"<apply|skip>: <doc path>; <specific correction or skip reason>","rationale":"<existing scoped edit authorization or actual unresolved patch choice>","evidence":["<patch proposal/diff artifact path>"]}'
+   oma state verify --workflow docs --checkpoint sync-patch-approval --instance "<doc path>@<patch revision>"
    ```
 
 6. Apply authorized patches via `git apply` or by writing the doc directly. After applying the patch batch, regenerate the index once:
@@ -233,6 +232,6 @@ Tell the user:
 ## References
 
 - Skill spec: `.agents/skills/oma-docs/SKILL.md`
-- Design doc: `docs/plans/designs/008-oma-docs.md`
+- Decision record: `docs/decisions/008-oma-docs.md` (legacy fallback: `docs/plans/designs/008-oma-docs.md` until migration)
 - CLI source: `cli/commands/docs/`
 - Workflow hook (auto verify on `/scm`, `/work`, `/ultrawork`): toggle via `docs.auto_verify` in `.agents/oma-config.yaml`.
