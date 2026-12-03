@@ -110,9 +110,20 @@ jobs:
         if: steps.check-npm.outputs.has_npm_packages == 'true'
         run: bun install --frozen-lockfile
 
-      - name: Build all packages
+      - name: Build packages
         if: steps.check-npm.outputs.has_npm_packages == 'true'
-        run: bun run --filter './packages/*' build
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PATHS: ${{ steps.resolve.outputs.paths }}
+        run: |
+          # A dispatch builds only its own package: release tags may carry
+          # unrelated packages that no longer build.
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            cd "$(echo "$PATHS" | jq -r '.[0]')"
+            bun run build
+          else
+            bun run --filter './packages/*' build
+          fi
 
       - name: Publish changed packages
         if: steps.check-npm.outputs.has_npm_packages == 'true'
