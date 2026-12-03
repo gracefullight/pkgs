@@ -23,6 +23,8 @@ class LogRedactionPlugin(InitPlugin):
     structlog renderer (the last processor in the chain), unless it is
     already there, and installs ``RedactingFormatter`` on every root logging
     handler. Configure structlog and stdlib logging before the app starts.
+    Call ``apply()`` to install redaction before the app exists; startup then
+    leaves it in place.
 
     Args:
         redactor: Redactor with custom name lists. Defaults to the built-in
@@ -32,15 +34,21 @@ class LogRedactionPlugin(InitPlugin):
     def __init__(self, redactor: Redactor | None = None) -> None:
         self._redactor = redactor
 
-    @override
-    def on_app_init(self, app_config: AppConfig) -> AppConfig:
-        app_config.on_startup.append(self._install)
-        return app_config
+    def apply(self) -> None:
+        """Apply redaction now.
 
-    def _install(self) -> None:
+        Call it right after configuring structlog and ``logging`` when records
+        emitted before the app is built must be masked too. It is idempotent,
+        so the same instance can still be passed to ``Litestar(plugins=...)``.
+        """
         processor: Any = self._redactor or redact_processor
         _insert_before_renderer(processor)
         install_log_redaction(self._redactor)
+
+    @override
+    def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        app_config.on_startup.append(self.apply)
+        return app_config
 
 
 def _insert_before_renderer(processor: Any) -> None:
