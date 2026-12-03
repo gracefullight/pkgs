@@ -4,15 +4,22 @@ on:
   push:
     branches: [main]
   # Publish one package without running release-please. The package must
-  # already have its release tag; only log-redaction is supported.
+  # already have its release tag. npm and Dart packages are published from
+  # the tag of the version recorded in .release-please-manifest.json.
   workflow_dispatch:
     inputs:
       package:
-        description: Package to publish
+        description: Package to publish (directory under packages/)
         required: true
         type: choice
         options:
           - log-redaction
+          - saju
+          - validate-branch
+          - create-fullstack-starter
+          - ng-daum-address
+          - biome-plugin
+          - saju-dart
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -45,16 +52,44 @@ jobs:
 
   publish-npm:
     needs: release-please
-    if: github.event_name == 'push' && needs.release-please.outputs.releases_created == 'true'
+    # !cancelled() lets this job run on workflow_dispatch, where
+    # release-please is skipped.
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'push' && needs.release-please.result == 'success' &&
+          needs.release-please.outputs.releases_created == 'true') ||
+        (github.event_name == 'workflow_dispatch' &&
+          inputs.package != 'log-redaction' && inputs.package != 'saju-dart')
+      ) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Resolve packages
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASED_PATHS: ${{ needs.release-please.outputs.paths_released }}
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          PATHS="$RELEASED_PATHS"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            PKG_PATH="packages/$PACKAGE"
+            COMPONENT=$(jq -er --arg p "$PKG_PATH" '.packages[$p].component' .release-please-config.json)
+            VERSION=$(jq -er --arg p "$PKG_PATH" '.[$p]' .release-please-manifest.json)
+            TAG="$COMPONENT@$VERSION"
+            git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout --detach "refs/tags/$TAG"
+            echo "Checked out $TAG ($(git rev-parse HEAD))"
+            PATHS=$(jq -cn --arg p "$PKG_PATH" '[$p]')
+          fi
+          echo "paths=$PATHS" >> "$GITHUB_OUTPUT"
+
       - name: Check for npm packages
         id: check-npm
         run: |
-          PATHS='${{ needs.release-please.outputs.paths_released }}'
+          PATHS='${{ steps.resolve.outputs.paths }}'
           HAS_NPM=$(echo "$PATHS" | jq -r '[.[] | select((endswith("-dart") | not) and . != "packages/zotero-plugin-uts" and . != "packages/log-redaction")] | length > 0')
           echo "has_npm_packages=$HAS_NPM" >> "$GITHUB_OUTPUT"
 
@@ -82,7 +117,7 @@ jobs:
       - name: Publish changed packages
         if: steps.check-npm.outputs.has_npm_packages == 'true'
         run: |
-          PATHS='${{ needs.release-please.outputs.paths_released }}'
+          PATHS='${{ steps.resolve.outputs.paths }}'
           for pkg in $(echo "$PATHS" | jq -r '.[]'); do
             if [[ "$pkg" == packages/* ]] && [[ "$pkg" != *"-dart" ]] && [[ "$pkg" != "packages/zotero-plugin-uts" ]] && [[ "$pkg" != "packages/log-redaction" ]]; then
                echo "Publishing $pkg..."
@@ -96,16 +131,41 @@ jobs:
 
   publish-dart:
     needs: release-please
-    if: github.event_name == 'push' && needs.release-please.outputs.releases_created == 'true'
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'push' && needs.release-please.result == 'success' &&
+          needs.release-please.outputs.releases_created == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.package == 'saju-dart')
+      ) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Resolve packages
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASED_PATHS: ${{ needs.release-please.outputs.paths_released }}
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          PATHS="$RELEASED_PATHS"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            PKG_PATH="packages/$PACKAGE"
+            COMPONENT=$(jq -er --arg p "$PKG_PATH" '.packages[$p].component' .release-please-config.json)
+            VERSION=$(jq -er --arg p "$PKG_PATH" '.[$p]' .release-please-manifest.json)
+            TAG="$COMPONENT@$VERSION"
+            git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout --detach "refs/tags/$TAG"
+            echo "Checked out $TAG ($(git rev-parse HEAD))"
+            PATHS=$(jq -cn --arg p "$PKG_PATH" '[$p]')
+          fi
+          echo "paths=$PATHS" >> "$GITHUB_OUTPUT"
+
       - name: Get Dart packages to publish
         id: dart-packages
         run: |
-          PATHS='${{ needs.release-please.outputs.paths_released }}'
+          PATHS='${{ steps.resolve.outputs.paths }}'
           DART_PACKAGES=$(echo "$PATHS" | jq -c '[.[] | select(endswith("-dart"))]')
           COUNT=$(echo "$DART_PACKAGES" | jq 'length')
           echo "packages=$DART_PACKAGES" >> "$GITHUB_OUTPUT"
