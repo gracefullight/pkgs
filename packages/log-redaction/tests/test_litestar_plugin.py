@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import io
 import logging
+import logging.handlers
+import sys
 from collections.abc import Iterator
 
 import pytest
 import structlog
 from litestar import Litestar
+from litestar.logging.config import LoggingConfig
 from litestar.testing import TestClient
 
 from log_redaction import MASK, RedactingFormatter, Redactor, redact_processor
@@ -38,8 +41,8 @@ def test_plugin_inserts_processor_and_installs_formatter(
     # logging_config=None keeps Litestar from replacing the root handlers.
     app = Litestar(plugins=[LogRedactionPlugin()], logging_config=None)
 
-    # Nothing changes until the app starts.
-    assert redact_processor not in structlog.get_config()["processors"]
+    # Redaction is applied as soon as the app is built.
+    assert structlog.get_config()["processors"][-2:] == [redact_processor, renderer]
 
     with TestClient(app):
         processors = structlog.get_config()["processors"]
@@ -101,3 +104,60 @@ def test_apply_masks_logs_before_app_and_startup_is_idempotent(
         logging.getLogger("httpx").warning("GET /cb?access_token=late")
 
     assert root_stream.getvalue() == f"WARNING GET /cb?access_token={MASK}\n" * 2
+
+
+def test_record_logged_before_startup_is_masked(root_stream: io.StringIO) -> None:
+    structlog.configure(processors=[structlog.processors.JSONRenderer()])
+    app = Litestar(plugins=[LogRedactionPlugin()], logging_config=None)
+
+    # Logged after the app is built but before it starts.
+    logging.getLogger("boot").warning("GET /cb?access_token=early")
+    handler = logging.getLogger().handlers[0]
+    formatter = handler.formatter
+    assert isinstance(formatter, RedactingFormatter)
+
+    with TestClient(app):
+        # Startup re-applies without wrapping the formatter again.
+        assert handler.formatter is formatter
+        assert structlog.get_config()["processors"].count(redact_processor) == 1
+        logging.getLogger("httpx").warning("GET /cb?access_token=late")
+
+    assert root_stream.getvalue() == f"WARNING GET /cb?access_token={MASK}\n" * 2
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="dictConfig QueueHandler needs Python 3.12+"
+)
+def test_record_logged_through_default_queue_handler_is_masked(
+    root_stream: io.StringIO,
+) -> None:
+    root = logging.getLogger()
+    litestar_logger = logging.getLogger("litestar")
+    saved = (root.level, litestar_logger.handlers[:], litestar_logger.propagate)
+    structlog.configure(processors=[structlog.processors.JSONRenderer()])
+
+    # The default LoggingConfig runs dictConfig while the app is built and
+    # replaces the root handlers with a QueueHandler.
+    app = Litestar(plugins=[LogRedactionPlugin()], logging_config=LoggingConfig())
+    queue_handler = root.handlers[0]
+    assert isinstance(queue_handler, logging.handlers.QueueHandler)
+    listener = queue_handler.listener
+    assert listener is not None
+    stream = io.StringIO()
+    console = listener.handlers[0]
+    assert isinstance(console, logging.StreamHandler)
+    console.setStream(stream)
+    try:
+        with TestClient(app):
+            assert isinstance(queue_handler.formatter, RedactingFormatter)
+            logging.getLogger("httpx").warning("GET /cb?access_token=abc")
+    finally:
+        # Drain the queue so the record reaches the console handler.
+        listener.stop()
+        root.setLevel(saved[0])
+        litestar_logger.handlers = saved[1]
+        litestar_logger.propagate = saved[2]
+
+    output = stream.getvalue()
+    assert f"GET /cb?access_token={MASK}" in output
+    assert "access_token=abc" not in output

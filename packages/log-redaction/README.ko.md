@@ -100,7 +100,7 @@ from log_redaction.litestar import LogRedactionPlugin
 app = Litestar(route_handlers=[...], plugins=[LogRedactionPlugin()])
 ```
 
-플러그인은 시작 시 structlog 렌더러(체인의 마지막 프로세서) 바로 앞에 프로세서를 넣습니다. 이미 들어 있으면 넣지 않습니다. 이어서 모든 root 핸들러에 `RedactingFormatter`를 설치합니다. structlog와 stdlib logging은 앱이 시작되기 전에 설정해 두세요. structlog가 설치되어 있지 않으면 포매터만 설치합니다.
+플러그인은 structlog 렌더러(체인의 마지막 프로세서) 바로 앞에 프로세서를 넣습니다. 이미 들어 있으면 넣지 않습니다. 이어서 모든 root 핸들러에 `RedactingFormatter`를 설치합니다. 이 작업은 앱을 만들 때 한 번 실행되어 시작 전에 남긴 로그도 가리고, 시작 시 다시 실행되어 Litestar 기본 `LoggingConfig`가 설치하는 `QueueHandler`도 덮습니다. 두 단계 모두 멱등입니다. structlog와 stdlib logging은 앱을 만들기 전에 설정해 두세요. 그보다 먼저 남는 로그도 가리려면 설정 직후 `plugin.apply()`를 호출하세요. structlog가 설치되어 있지 않으면 포매터만 설치합니다.
 
 ### 이름 목록 바꾸기
 

@@ -19,12 +19,15 @@ if TYPE_CHECKING:
 class LogRedactionPlugin(InitPlugin):
     """Install log redaction when the application starts.
 
-    On startup it inserts the redaction processor immediately before the
-    structlog renderer (the last processor in the chain), unless it is
-    already there, and installs ``RedactingFormatter`` on every root logging
-    handler. Configure structlog and stdlib logging before the app starts.
-    Call ``apply()`` to install redaction before the app exists; startup then
-    leaves it in place.
+    It inserts the redaction processor immediately before the structlog
+    renderer (the last processor in the chain), unless it is already there,
+    and installs ``RedactingFormatter`` on every root logging handler. This
+    runs twice: when the app is built, so records logged before startup are
+    masked, and again on startup, so it also covers root handlers that
+    Litestar's ``LoggingConfig`` installs while the app is built (the
+    ``QueueHandler`` of the default config). Both steps are idempotent.
+    Configure structlog and stdlib logging before building the app, or call
+    ``apply()`` to install redaction earlier.
 
     Args:
         redactor: Redactor with custom name lists. Defaults to the built-in
@@ -47,6 +50,11 @@ class LogRedactionPlugin(InitPlugin):
 
     @override
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        # Litestar runs ``LoggingConfig.configure()`` (dictConfig) after the
+        # init plugins, which can replace the root handlers. Apply now for
+        # records logged before startup, and again on startup for the
+        # handlers dictConfig created.
+        self.apply()
         app_config.on_startup.append(self.apply)
         return app_config
 
