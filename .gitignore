@@ -14,6 +14,12 @@ pubspec.lock
 .vercel
 .tsconfig.tsbuildinfo
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
 # Zotero plugin
 *.xpi
 

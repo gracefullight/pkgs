@@ -17,6 +17,7 @@ jobs:
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       paths_released: ${{ steps.release.outputs.paths_released }}
+      log_redaction_release_created: ${{ steps.release.outputs['packages/log-redaction--release_created'] }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,7 +44,7 @@ jobs:
         id: check-npm
         run: |
           PATHS='${{ needs.release-please.outputs.paths_released }}'
-          HAS_NPM=$(echo "$PATHS" | jq -r '[.[] | select((endswith("-dart") | not) and . != "packages/zotero-plugin-uts")] | length > 0')
+          HAS_NPM=$(echo "$PATHS" | jq -r '[.[] | select((endswith("-dart") | not) and . != "packages/zotero-plugin-uts" and . != "packages/log-redaction")] | length > 0')
           echo "has_npm_packages=$HAS_NPM" >> "$GITHUB_OUTPUT"
 
       - name: Setup Bun
@@ -72,7 +73,7 @@ jobs:
         run: |
           PATHS='${{ needs.release-please.outputs.paths_released }}'
           for pkg in $(echo "$PATHS" | jq -r '.[]'); do
-            if [[ "$pkg" == packages/* ]] && [[ "$pkg" != *"-dart" ]] && [[ "$pkg" != "packages/zotero-plugin-uts" ]]; then
+            if [[ "$pkg" == packages/* ]] && [[ "$pkg" != *"-dart" ]] && [[ "$pkg" != "packages/zotero-plugin-uts" ]] && [[ "$pkg" != "packages/log-redaction" ]]; then
                echo "Publishing $pkg..."
                cd "$pkg"
                bun publish --access public
@@ -127,6 +128,32 @@ jobs:
             flutter pub publish --force
             cd -
           done
+
+  publish-pypi:
+    needs: release-please
+    if: needs.release-please.outputs.log_redaction_release_created == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/log-redaction/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Build distributions
+        working-directory: packages/log-redaction
+        run: uv build
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/log-redaction/dist
 
   publish-zotero:
     needs: release-please

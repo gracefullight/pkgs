@@ -53,6 +53,11 @@
       "release-type": "node",
       "component": "@gracefullight/modelscope-image-mcp",
       "extra-files": ["src/version.ts"]
+    },
+    "packages/log-redaction": {
+      "release-type": "python",
+      "component": "log-redaction",
+      "package-name": "log-redaction"
     }
   }
 }

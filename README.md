@@ -17,6 +17,7 @@
 | [@gracefullight/react-share](./packages/react-share) | Headless social sharing library for React with strategy pattern | [![npm](https://img.shields.io/npm/v/@gracefullight/react-share.svg)](https://www.npmjs.org/package/@gracefullight/react-share) |
 | [@gracefullight/tems-trp-parser](./packages/tems-trp-parser) | Parse TEMS Pocket TRP RF log files for educational use | [![npm](https://img.shields.io/npm/v/@gracefullight/tems-trp-parser.svg)](https://www.npmjs.org/package/@gracefullight/tems-trp-parser) |
 | [create-fullstack-starter](./packages/create-fullstack-starter) | Fullstack Starter template CLI | [![npm](https://img.shields.io/npm/v/create-fullstack-starter.svg)](https://www.npmjs.org/package/create-fullstack-starter) |
+| [log-redaction](./packages/log-redaction) | Credential redaction for structlog and standard-library logs (Python) | [![PyPI](https://img.shields.io/pypi/v/log-redaction.svg)](https://pypi.org/project/log-redaction/) |
 | [saju](./packages/saju-dart) | Dart/Flutter Four Pillars (Saju) calculation library | [![pub](https://img.shields.io/pub/v/saju.svg)](https://pub.dev/packages/saju) |
 | [zotero-plugin-uts](./packages/zotero-plugin-uts) | Zotero 7/8 plugin to copy bibliography in UTS APA 7th format | [![GitHub Release](https://img.shields.io/github/v/release/gracefullight/pkgs?filter=zotero-plugin-uts*&label=release)](https://github.com/gracefullight/pkgs/releases?q=zotero-plugin-uts&expanded=true) |
 
