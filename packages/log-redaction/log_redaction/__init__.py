@@ -235,6 +235,11 @@ class RedactingFormatter(logging.Formatter):
         super().__init__(fmt, datefmt, style, validate, defaults=defaults)
         self._redactor = redactor or _DEFAULT_REDACTOR
 
+    @property
+    def redactor(self) -> Redactor:
+        """Redactor this formatter applies."""
+        return self._redactor
+
     @override
     def format(self, record: logging.LogRecord) -> str:
         return self._redactor.redact_text(super().format(record))
@@ -243,10 +248,15 @@ class RedactingFormatter(logging.Formatter):
 def install_log_redaction(redactor: Redactor | None = None) -> None:
     """Replace the formatter of every root handler with a redacting one.
 
-    Call it **after** ``logging.basicConfig``.
+    Call it **after** ``logging.basicConfig``. It is idempotent: a handler
+    that already has a ``RedactingFormatter`` with the same redactor is left
+    as it is.
     """
+    target = redactor or _DEFAULT_REDACTOR
     for handler in logging.getLogger().handlers:
         existing = handler.formatter
+        if isinstance(existing, RedactingFormatter) and existing.redactor is target:
+            continue
         handler.setFormatter(
             RedactingFormatter(
                 fmt=getattr(existing, "_fmt", None) or "%(message)s",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from log_redaction import MASK, RedactingFormatter, Redactor
+from log_redaction import MASK, RedactingFormatter, Redactor, install_log_redaction
 
 
 def test_custom_lists_replace_defaults() -> None:
@@ -44,3 +44,29 @@ def test_formatter_uses_given_redactor() -> None:
     )
 
     assert formatter.format(record) == f"/users?phone={MASK}"
+
+
+def test_install_log_redaction_does_not_wrap_twice() -> None:
+    root = logging.getLogger()
+    saved = root.handlers[:]
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    root.handlers = [handler]
+    try:
+        install_log_redaction()
+        formatter = handler.formatter
+        assert isinstance(formatter, RedactingFormatter)
+
+        install_log_redaction()
+        assert handler.formatter is formatter
+
+        # A different redactor replaces the formatter but keeps its format.
+        redactor = Redactor(query_secret_names=("phone",))
+        install_log_redaction(redactor)
+        replaced = handler.formatter
+        assert isinstance(replaced, RedactingFormatter)
+        assert replaced is not formatter
+        assert replaced.redactor is redactor
+        assert replaced._fmt == "%(levelname)s %(message)s"
+    finally:
+        root.handlers = saved

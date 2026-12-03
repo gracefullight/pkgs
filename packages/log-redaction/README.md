@@ -100,7 +100,7 @@ from log_redaction.litestar import LogRedactionPlugin
 app = Litestar(route_handlers=[...], plugins=[LogRedactionPlugin()])
 ```
 
-At startup the plugin inserts the processor before the structlog renderer (the last processor in the chain), unless it is already there. It then installs `RedactingFormatter` on every root handler. Configure structlog and stdlib logging before the app starts. Without structlog installed, only the formatter is installed.
+The plugin inserts the processor before the structlog renderer (the last processor in the chain), unless it is already there. It then installs `RedactingFormatter` on every root handler. It does this when the app is built, so records logged before startup are masked, and again at startup, so the `QueueHandler` that Litestar's default `LoggingConfig` installs is covered too. Both steps are idempotent. Configure structlog and stdlib logging before building the app, or call `plugin.apply()` right after configuring them to mask records logged even earlier. Without structlog installed, only the formatter is installed.
 
 ### Custom name lists
 
