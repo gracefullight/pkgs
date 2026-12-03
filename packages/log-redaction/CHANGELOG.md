@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.2...log-redaction@0.1.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **log-redaction:** apply redaction at app init and again on startup ([#76](https://github.com/gracefullight/pkgs/issues/76)) ([0914495](https://github.com/gracefullight/pkgs/commit/09144952387abee5920c013ed21b731d63bd007a))
+
 ## [0.1.2](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.1...log-redaction@0.1.2) (2026-12-03)
 
 
