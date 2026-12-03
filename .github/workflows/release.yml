@@ -120,7 +120,10 @@ jobs:
           # unrelated packages that no longer build.
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             cd "$(echo "$PATHS" | jq -r '.[0]')"
-            bun run build
+            # Packages without a build script (biome-plugin) publish as-is.
+            if jq -e '.scripts.build' package.json > /dev/null; then
+              bun run build
+            fi
           else
             bun run --filter './packages/*' build
           fi
