@@ -1,0 +1,41 @@
+name: CI (Python)
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'packages/log-redaction/**'
+      - '.github/workflows/ci-python.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'packages/log-redaction/**'
+      - '.github/workflows/ci-python.yml'
+
+jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.14']
+    defaults:
+      run:
+        working-directory: packages/log-redaction
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Test core without optional dependencies
+        run: uv run pytest --ignore tests/test_litestar_plugin.py
+
+      - name: Test with all extras
+        run: uv run --all-extras pytest
+
+      - name: Build distributions
+        run: uv build
