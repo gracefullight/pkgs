@@ -3,6 +3,16 @@ name: Release
 on:
   push:
     branches: [main]
+  # Publish one package without running release-please. The package must
+  # already have its release tag; only log-redaction is supported.
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish
+        required: true
+        type: choice
+        options:
+          - log-redaction
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -13,6 +23,7 @@ permissions:
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
@@ -34,7 +45,7 @@ jobs:
 
   publish-npm:
     needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
+    if: github.event_name == 'push' && needs.release-please.outputs.releases_created == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -85,7 +96,7 @@ jobs:
 
   publish-dart:
     needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
+    if: github.event_name == 'push' && needs.release-please.outputs.releases_created == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -131,7 +142,14 @@ jobs:
 
   publish-pypi:
     needs: release-please
-    if: needs.release-please.outputs.log_redaction_release_created == 'true'
+    # !cancelled() lets this job run on workflow_dispatch, where
+    # release-please is skipped.
+    if: >-
+      ${{ !cancelled() && (
+        (github.event_name == 'push' && needs.release-please.result == 'success' &&
+          needs.release-please.outputs.log_redaction_release_created == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.package == 'log-redaction')
+      ) }}
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -157,7 +175,7 @@ jobs:
 
   publish-zotero:
     needs: release-please
-    if: needs.release-please.outputs.releases_created == 'true'
+    if: github.event_name == 'push' && needs.release-please.outputs.releases_created == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
