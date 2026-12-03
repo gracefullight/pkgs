@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.1...log-redaction@0.1.2) (2026-12-03)
+
+
+### Features
+
+* **log-redaction:** add LogRedactionPlugin.apply() for pre-app logs ([#74](https://github.com/gracefullight/pkgs/issues/74)) ([4355467](https://github.com/gracefullight/pkgs/commit/4355467d95a51b48a8ed5ef2db4e86147b352fb4))
+
 ## [0.1.1](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.0...log-redaction@0.1.1) (2026-12-03)
 
 
