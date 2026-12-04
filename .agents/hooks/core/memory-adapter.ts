@@ -42,8 +42,9 @@ export function currentMemoryAdapter(
       }
     }
     // A nested OMA project owns its configuration independently of its parent.
-    if (existsSync(join(directory, ".agents", "oma-config.yaml")))
+    if (existsSync(join(directory, ".agents", "oma-config.yaml"))) {
       return undefined;
+    }
     const parent = dirname(directory);
     if (parent === directory) return undefined;
     directory = parent;

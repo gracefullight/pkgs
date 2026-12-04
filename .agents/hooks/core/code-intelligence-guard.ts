@@ -15,21 +15,26 @@
 //    a name predicate pass through — they are not discovery.
 //  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
 //    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
-//    `off`. The hook cannot observe whether the MCP server is actually up.
+//    `off`. Fails open when `.agents/state/code-intelligence-unavailable.json`
+//    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable.
 //    The deny reason does not name a bypass: confirmed exclusions and
 //    external paths already pass, and project source stays on the provider.
-//  - Escape hatch: a shell command containing `OMA_CI_ALLOW_NATIVE=1` still
-//    bypasses the guard. That prefix is only for a search of resources
-//    outside the project or ignored paths the guard did not recognize, never
-//    for project source. Do not advertise it in the deny reason. Grep/Glob
-//    have no argument to carry a token, so the hatch stays shell-only.
+//  - Escape hatch: a shell command containing `OMA_CI_ALLOW_NATIVE=1` passes
+//    only when every search path resolves outside the project or is ignored
+//    by git — ignored paths the provider listing did not recognize. Project
+//    source, or a path the guard cannot resolve, stays blocked with the token.
+//    Do not advertise it in the deny reason or shipped config. Grep/Glob have
+//    no argument to carry a token, so the hatch stays shell-only.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, relative, resolve } from "node:path";
 import {
   type CodeIntelligenceProvider,
   detectCodeIntelligenceGuardMode,
   detectCodeIntelligenceProvider,
+  isCodeIntelligenceUnavailable,
 } from "./code-intelligence-primer.ts";
 import {
   isExcludedSearchScope,
@@ -37,7 +42,7 @@ import {
 } from "./code-intelligence-scope.ts";
 import { makePreToolDenyOutput } from "./hook-output.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { getProjectDir } from "./vendor-detect.ts";
+import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 export const BYPASS_TOKEN = "OMA_CI_ALLOW_NATIVE=1";
 
@@ -58,6 +63,7 @@ const SHELL_TOOLS = new Set([
   "run_shell_command",
   "Shell",
   "execute_bash",
+  "run_command",
 ]);
 
 // --- Shell command parsing ---
@@ -289,27 +295,75 @@ function searchRoots(bin: string, args: string[]): string[] | null {
   return positional;
 }
 
+/**
+ * Redirections that only discard or merge output (`2>/dev/null`, `2>&1`,
+ * `&>/dev/null`). They never name a search path, so they must not push an
+ * otherwise resolvable search onto the unresolvable path.
+ */
+const DISCARD_REDIRECTION =
+  /(^|\s)(?:[0-9]?>>?|&>>?)\s*(?:\/dev\/null|&[0-9])(?=\s|$|[;|&])/g;
+
+function expandHome(path: string): string {
+  if (path === "~") return homedir();
+  return path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : path;
+}
+
 function shellSearchRoots(
   command: string,
-  projectDir: string,
+  sessionCwd: string,
 ): string[] | null {
-  // Do not guess expansions, redirections, subshells or changing directories.
-  if (/[$`<>\\()]/.test(command)) return null;
+  const cleaned = command
+    .replace(DISCARD_REDIRECTION, "$1")
+    // `$HOME` is the one expansion agents routinely use for external paths.
+    // Forward slashes on win32: a backslash would trip the escape check below.
+    .replace(
+      /\$\{?HOME\}?(?=\/|\s|$)/g,
+      process.platform === "win32" ? homedir().replace(/\\/g, "/") : homedir(),
+    );
+  // Do not guess expansions, other redirections or subshells.
+  if (/[$`<>\\()]/.test(cleaned)) return null;
   const roots: string[] = [];
-  for (const segment of commandSegments(command)) {
+  // A literal `cd <dir>` moves the base later relative paths resolve from.
+  let base = sessionCwd;
+  for (const segment of commandSegments(cleaned)) {
     const tokens = stripPrefixes(tokenize(segment.trim()));
     const bin = basename(tokens[0] ?? "");
-    if (["cd", "pushd", "popd"].includes(bin)) return null;
+    if (bin === "cd") {
+      const target = tokens[1];
+      if (tokens.length !== 2 || !target || searchPathRoot(target) !== target)
+        return null;
+      base = resolve(base, expandHome(target));
+      continue;
+    }
+    if (["pushd", "popd"].includes(bin)) return null;
     if (!detectNativeSearchCommand(segment)) continue;
     const paths = searchRoots(bin, tokens.slice(1));
     if (!paths?.length) return null;
     for (const path of paths) {
       const literal = searchPathRoot(path);
       if (!literal) return null;
-      roots.push(resolve(projectDir, literal));
+      roots.push(resolve(base, expandHome(literal)));
     }
   }
   return roots;
+}
+
+/** True when `root` is outside the project, or git ignores it. */
+function bypassCovers(projectDir: string, root: string): boolean {
+  const path = relative(projectDir, root);
+  if (path === ".." || path.startsWith("../") || isAbsolute(path)) return true;
+  if (!path) return false;
+  try {
+    // Exit 0 means ignored. Tracked files report as not ignored, so committed
+    // source never qualifies even under an ignore pattern.
+    execFileSync("git", ["-C", projectDir, "check-ignore", "-q", "--", path], {
+      stdio: "ignore",
+      timeout: 5_000,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // --- Deny reasons ---
@@ -327,11 +381,11 @@ function replacementFor(
   }
   switch (kind) {
     case "grep":
-      return "`mcp__serena__search_for_pattern` (or `find_symbol` / `get_symbols_overview` for symbols)";
+      return "`serena_repl` with `s.fs.search_for_pattern` or `s.lsp.find_symbol`";
     case "glob":
-      return "`mcp__serena__find_file`";
+      return "`serena_repl` with `s.fs.find_file`";
     case "shell":
-      return "`mcp__serena__search_for_pattern` for content and `mcp__serena__find_file` for paths";
+      return "`serena_repl` with `s.fs.search_for_pattern` for content and `s.fs.find_file` for paths";
   }
 }
 
@@ -345,6 +399,7 @@ function denyReason(
     `[oma code-intelligence-guard] Blocked ${detail}: ${label} is the configured code-intelligence provider ` +
     `(providers.code_intelligence in .agents/oma-config.yaml). Use ${replacementFor(provider, kind)} instead; ` +
     `load the deferred ${label} tools first if needed. ` +
+    `If ${label} MCP tools are absent from this session, \`git ls-files\` and scoped \`Read\` or non-recursive single-file \`grep -n\` reads are always permitted without bypassing the guard. ` +
     `Native search is only for paths outside this project or ignored paths. ` +
     `Searches scoped entirely to confirmed provider exclusions or external paths are already allowed; ` +
     `narrow the path if this search was meant to be one of those. ` +
@@ -362,11 +417,15 @@ function denyReason(
  */
 export async function run(
   input: HookInput,
-  _ctx: HandlerCtx,
+  ctx: HandlerCtx,
 ): Promise<HandlerResult | null> {
   if (input.kind !== "pre_tool") return null;
 
-  const { toolName, toolInput, cwd: projectDir } = input;
+  const { toolName, toolInput } = input;
+  // Config and the project-scope check use the resolved project root; the
+  // tool's relative paths are relative to the session's working directory.
+  const projectDir = ctx.cwd || input.cwd;
+  const sessionCwd = input.cwd || projectDir;
 
   const isGrep = GREP_TOOLS.has(toolName);
   const isGlob = GLOB_TOOLS.has(toolName);
@@ -374,35 +433,49 @@ export async function run(
   if (!isGrep && !isGlob && !isShell) return null;
 
   let searchBin: string | null = null;
+  const shellCommand = isShell
+    ? ((toolInput.command ?? toolInput.CommandLine) as string | undefined)
+    : undefined;
   if (isShell) {
-    const command = toolInput.command as string | undefined;
-    if (!command) return null;
-    if (command.includes(BYPASS_TOKEN)) return null;
-    searchBin = detectNativeSearchCommand(command);
+    if (!shellCommand) return null;
+    searchBin = detectNativeSearchCommand(shellCommand);
     if (!searchBin) return null;
   }
+  const bypass = isShell && (shellCommand ?? "").includes(BYPASS_TOKEN);
 
   // Config reads happen after the cheap tool/command checks so the common
   // (non-search) path never touches the filesystem.
-  const provider = detectCodeIntelligenceProvider(projectDir);
+  const provider = detectCodeIntelligenceProvider(projectDir, ctx.config);
   if (!provider) return null;
-  if (detectCodeIntelligenceGuardMode(projectDir) === "off") return null;
+  if (detectCodeIntelligenceGuardMode(projectDir, ctx.config) === "off") {
+    return null;
+  }
+  if (isCodeIntelligenceUnavailable(projectDir, provider)) {
+    return null;
+  }
 
   let roots: string[] | null = null;
   if (isShell) {
-    roots = shellSearchRoots(toolInput.command as string, projectDir);
+    roots = shellSearchRoots(shellCommand ?? "", sessionCwd);
   } else if (isGlob && typeof toolInput.pattern === "string") {
     const base =
-      typeof toolInput.path === "string" ? toolInput.path : projectDir;
+      typeof toolInput.path === "string" ? toolInput.path : sessionCwd;
     const target = isAbsolute(toolInput.pattern)
       ? toolInput.pattern
-      : `${resolve(projectDir, base)}/${toolInput.pattern}`;
+      : `${resolve(sessionCwd, base)}/${toolInput.pattern}`;
     const root = searchPathRoot(target);
     if (root) roots = [root];
   } else if (typeof toolInput.path === "string") {
-    roots = [toolInput.path];
+    roots = [resolve(sessionCwd, toolInput.path)];
   }
   if (roots && isExcludedSearchScope(provider, projectDir, roots)) return null;
+  if (
+    bypass &&
+    roots?.length &&
+    roots.every((root) => bypassCovers(projectDir, root))
+  ) {
+    return null;
+  }
 
   if (isGrep) {
     return {
@@ -416,9 +489,12 @@ export async function run(
       reason: denyReason(provider, "glob", `native \`${toolName}\``),
     };
   }
+  const reason = denyReason(provider, "shell", `shell search \`${searchBin}\``);
   return {
     type: "block",
-    reason: denyReason(provider, "shell", `shell search \`${searchBin}\``),
+    reason: bypass
+      ? `${reason} The bypass covers only paths outside this project or ignored by git; this search reaches project source or a path the guard cannot resolve.`
+      : reason,
   };
 }
 
@@ -441,14 +517,26 @@ function main() {
   if (!raw.trim()) process.exit(0);
 
   const parsed: PreToolUseInput = JSON.parse(raw);
-  // Standalone path is vendor-agnostic here; claude covers the common dialect.
-  const vendor: Vendor = "claude";
+  const vendor: Vendor = detectVendorFromInput(
+    parsed,
+    "tool",
+    import.meta.filename,
+  );
   const projectDir = getProjectDir(vendor, parsed);
+  const toolCall = parsed.toolCall as
+    | { name?: string; args?: Record<string, unknown> }
+    | undefined;
+  const toolName =
+    parsed.tool_name ||
+    (typeof toolCall?.name === "string" ? toolCall.name : "");
+  const rawInput =
+    parsed.tool_input ??
+    (toolCall?.args && typeof toolCall.args === "object" ? toolCall.args : {});
 
   const hookInput: HookInput = {
     kind: "pre_tool",
-    toolName: parsed.tool_name,
-    toolInput: { ...(parsed.tool_input ?? {}) },
+    toolName,
+    toolInput: { ...rawInput },
     cwd: projectDir,
   };
 

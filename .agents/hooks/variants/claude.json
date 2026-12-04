@@ -56,12 +56,17 @@
         "hook": "refactor-guard.ts",
         "matcher": "Edit|Write|NotebookEdit",
         "timeout": 5
+      },
+      {
+        "hook": "skill-route.ts",
+        "matcher": "Skill|Read",
+        "timeout": 3
       }
     ],
     "Stop": [
       {
         "hook": "persistent-mode.ts",
-        "timeout": 5
+        "timeout": 30
       },
       {
         "hook": "refactor-guard.ts",

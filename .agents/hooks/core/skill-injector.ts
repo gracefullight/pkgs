@@ -20,52 +20,27 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { agyConversationId, isAgyInput, readAgyPrompt } from "./agy-input.ts";
+import { basename, dirname, join, resolve } from "node:path";
+import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
 import { toPosixPath } from "./fs-utils.ts";
 import { makePromptOutput } from "./hook-output.ts";
+import { omaHome } from "./oma-home.ts";
 import { isRelayedAgentMessage, normalizePromptInput } from "./prompt-input.ts";
+import {
+  explicitSkillMentions,
+  knownSkillNames,
+  recordSkillRoutes,
+} from "./skill-route.ts";
 // triggers.json is imported statically: bundler inlines it into the oma binary;
 // standalone bun runs resolve the sibling file (pi / direct run).
 import embeddedTriggers from "./triggers.json" with { type: "json" };
-import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { getProjectDir, inferVendorFromScriptPath } from "./vendor-detect.ts";
+import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
+import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const MAX_SKILLS = 3;
 const SESSION_TTL_MS = 60 * 60 * 1000;
-const DEFAULT_CJK_SCRIPTS = ["ko", "ja", "zh"];
 
 // ── Vendor Detection ──────────────────────────────────────────
-
-function detectVendor(input: Record<string, unknown>): Vendor {
-  const event = input.hook_event_name as string | undefined;
-  const hookEventName = input.hookEventName as string | undefined;
-  const byScriptPath = inferVendorFromScriptPath(import.meta.filename);
-  if (byScriptPath) return byScriptPath;
-
-  // agy (Antigravity) sends no hook_event_name; detect by its stdin shape.
-  if (isAgyInput(input)) return "antigravity";
-
-  if (process.env.GROK_WORKSPACE_ROOT || hookEventName?.includes("prompt")) {
-    if (process.env.GROK_WORKSPACE_ROOT) return "grok";
-  }
-
-  if (
-    process.env.KIRO_PROJECT_DIR ||
-    event === "userPromptSubmit" ||
-    hookEventName === "userPromptSubmit"
-  ) {
-    return "kiro";
-  }
-
-  if (event === "PreInvocation") return "antigravity";
-  if (event === "beforeSubmitPrompt") return "cursor";
-  if (event === "UserPromptSubmit") {
-    if ("session_id" in input && !("sessionId" in input)) return "codex";
-  }
-  if (process.env.QWEN_PROJECT_DIR) return "qwen";
-  return "claude";
-}
 
 function getSessionId(input: Record<string, unknown>): string {
   return (
@@ -80,32 +55,13 @@ function getSessionId(input: Record<string, unknown>): string {
 
 interface SkillsTriggerConfig {
   skills?: Record<string, { keywords: Record<string, string[]> }>;
-  cjkScripts?: string[];
 }
 
 /**
- * Load the skills-trigger config from the embedded (bundler-inlined /
- * sibling-resolved) triggers.json. Returns {} on any shape error.
+ * The embedded (bundler-inlined / sibling-resolved) triggers.json. Read only,
+ * so it is shared instead of deep-cloned on every prompt.
  */
-function loadTriggersConfig(): SkillsTriggerConfig {
-  try {
-    return structuredClone(embeddedTriggers) as SkillsTriggerConfig;
-  } catch {
-    return {};
-  }
-}
-
-function detectLanguage(projectDir: string): string {
-  const prefsPath = join(projectDir, ".agents", "oma-config.yaml");
-  if (!existsSync(prefsPath)) return "en";
-  try {
-    const content = readFileSync(prefsPath, "utf-8");
-    const match = content.match(/^language:\s*(\S+)/m);
-    return match?.[1] ?? "en";
-  } catch {
-    return "en";
-  }
-}
+const TRIGGERS = embeddedTriggers as unknown as SkillsTriggerConfig;
 
 // ── Pattern Building ──────────────────────────────────────────
 
@@ -113,14 +69,16 @@ export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function buildTriggerPatterns(
-  triggers: string[],
-  lang: string,
-  cjkScripts: string[],
-): RegExp[] {
+/**
+ * Boundaries depend only on the trigger itself (same rule as
+ * keyword-detector): ASCII triggers need word boundaries, triggers containing
+ * non-ASCII text match as substrings. The configured response language must
+ * not strip boundaries — `language: ko` used to make "work" match "network".
+ */
+export function buildTriggerPatterns(triggers: string[]): RegExp[] {
   return triggers.map((kw) => {
     const escaped = escapeRegex(kw).replace(/\s+/g, "\\s+");
-    if (cjkScripts.includes(lang) || /[^\p{ASCII}]/u.test(kw)) {
+    if (/[^\p{ASCII}]/u.test(kw)) {
       return new RegExp(escaped, "i");
     }
     return new RegExp(`\\b${escaped}\\b`, "i");
@@ -135,8 +93,16 @@ export interface SkillEntry {
   relPath: string;
 }
 
-export function discoverSkills(projectDir: string): SkillEntry[] {
-  const skillsDir = join(projectDir, ".agents", "skills");
+function defaultGlobalRoot(): string | null {
+  try {
+    return omaHome();
+  } catch {
+    return null;
+  }
+}
+
+function skillsUnder(root: string, project: boolean): SkillEntry[] {
+  const skillsDir = join(root, ".agents", "skills");
   if (!existsSync(skillsDir)) return [];
 
   const out: SkillEntry[] = [];
@@ -151,7 +117,7 @@ export function discoverSkills(projectDir: string): SkillEntry[] {
   }
 
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory() && !entry.isSymbolicLink?.()) continue;
     if (entry.name.startsWith("_")) continue;
 
     const skillPath = join(skillsDir, entry.name, "SKILL.md");
@@ -160,8 +126,33 @@ export function discoverSkills(projectDir: string): SkillEntry[] {
     out.push({
       name: entry.name,
       absolutePath: skillPath,
-      relPath: join(".agents", "skills", entry.name, "SKILL.md"),
+      // A global install's skills live outside the project, so the model is
+      // pointed at the absolute path instead of a project-relative one.
+      relPath: project
+        ? join(".agents", "skills", entry.name, "SKILL.md")
+        : skillPath,
     });
+  }
+  return out;
+}
+
+/**
+ * Skills under the project's `.agents/skills/`, plus — for a global install
+ * (`oma install --global`) — `<OMA_HOME>/.agents/skills/`. A project skill
+ * shadows a global one of the same name.
+ */
+export function discoverSkills(
+  projectDir: string,
+  globalRoot: string | null = defaultGlobalRoot(),
+): SkillEntry[] {
+  const out = skillsUnder(projectDir, true);
+  if (!globalRoot || resolve(globalRoot) === resolve(projectDir)) return out;
+  const seen = new Set(out.map((skill) => skill.name));
+  for (const skill of skillsUnder(globalRoot, false)) {
+    if (!seen.has(skill.name)) {
+      seen.add(skill.name);
+      out.push(skill);
+    }
   }
   return out;
 }
@@ -175,19 +166,33 @@ export interface SkillMatch {
   matchedTriggers: string[];
 }
 
-export function matchSkills(
-  prompt: string,
-  lang: string,
-  skills: SkillEntry[],
+interface CompiledSkillTriggers {
+  triggers: string[];
+  patterns: RegExp[];
+}
+
+// Compiled per config object and skill name. The embedded config is a single
+// shared object, so every prompt after the first reuses the compiled regexes
+// (none use the `g` flag, so test() is stateless).
+const compiledSkillCache = new WeakMap<
+  SkillsTriggerConfig,
+  Map<string, CompiledSkillTriggers | null>
+>();
+
+function compiledTriggersFor(
   config: SkillsTriggerConfig,
-): SkillMatch[] {
-  const cjkScripts = config.cjkScripts ?? DEFAULT_CJK_SCRIPTS;
-  const matches: SkillMatch[] = [];
+  skillName: string,
+): CompiledSkillTriggers | null {
+  let perConfig = compiledSkillCache.get(config);
+  if (!perConfig) {
+    perConfig = new Map();
+    compiledSkillCache.set(config, perConfig);
+  }
+  if (perConfig.has(skillName)) return perConfig.get(skillName) ?? null;
 
-  for (const skill of skills) {
-    const jsonEntry = config.skills?.[skill.name];
-    if (!jsonEntry) continue;
-
+  const jsonEntry = config.skills?.[skillName];
+  let compiled: CompiledSkillTriggers | null = null;
+  if (jsonEntry) {
     // All languages merged, never gated by config language: users prompt in
     // whichever language they think in (`language` controls the RESPONSE
     // language). A keyword written in language X can only match a prompt
@@ -201,16 +206,33 @@ export function matchSkills(
     ];
 
     const seen = new Set<string>();
-    const allTriggers: string[] = [];
+    const triggers: string[] = [];
     for (const t of jsonTriggers) {
       const key = t.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      allTriggers.push(t);
+      triggers.push(t);
     }
-    if (allTriggers.length === 0) continue;
+    if (triggers.length > 0) {
+      compiled = { triggers, patterns: buildTriggerPatterns(triggers) };
+    }
+  }
+  perConfig.set(skillName, compiled);
+  return compiled;
+}
 
-    const patterns = buildTriggerPatterns(allTriggers, lang, cjkScripts);
+export function matchSkills(
+  prompt: string,
+  skills: SkillEntry[],
+  config: SkillsTriggerConfig,
+): SkillMatch[] {
+  const matches: SkillMatch[] = [];
+
+  for (const skill of skills) {
+    const compiled = compiledTriggersFor(config, skill.name);
+    if (!compiled) continue;
+
+    const { triggers: allTriggers, patterns } = compiled;
     const matched: string[] = [];
     let score = 0;
 
@@ -472,6 +494,23 @@ export async function run(
   // and produced false skill suggestions. Same guard as keyword-detector.
   if (isRelayedAgentMessage(prompt)) return null;
 
+  // Routing telemetry: a skill the user named (`/name`, `$name`) is routed by
+  // explicit request. Recorded before every early exit below; never blocks.
+  if (/[/$]/.test(prompt)) {
+    const explicit = explicitSkillMentions(
+      stripCodeBlocks(prompt),
+      knownSkillNames(projectDir),
+    );
+    await recordSkillRoutes(
+      { projectDir, vendor: ctx.host ?? vendor, vendorSid: sessionId },
+      explicit.map((skill) => ({
+        skill,
+        source: "user-explicit" as const,
+        stage: "loaded" as const,
+      })),
+    );
+  }
+
   // Claude-specific: slash-skill resolution must run BEFORE the slash early-exit
   // and persistent-workflow guard (same order as the original standalone path).
   if (vendor === "claude") {
@@ -490,12 +529,10 @@ export async function run(
   if (startsWithSlashCommand(prompt)) return null;
   if (isPersistentWorkflowActive(projectDir, sessionId)) return null;
 
-  const lang = detectLanguage(projectDir);
-  const config = loadTriggersConfig();
   const cleaned = stripCodeBlocks(prompt);
   const skills = discoverSkills(projectDir);
 
-  const matches = matchSkills(cleaned, lang, skills, config);
+  const matches = matchSkills(cleaned, skills, TRIGGERS);
   if (matches.length === 0) return null;
 
   const { fresh, nextState } = filterFreshMatches(
@@ -506,6 +543,18 @@ export async function run(
   if (fresh.length === 0) return null;
 
   writeState(projectDir, nextState);
+  // Routing telemetry: why each skill was suggested (matched trigger
+  // keywords only — never the prompt text).
+  await recordSkillRoutes(
+    { projectDir, vendor: ctx.host ?? vendor, vendorSid: sessionId },
+    fresh.map((match) => ({
+      skill: match.name,
+      source: "hook-trigger" as const,
+      stage: "suggested" as const,
+      matchedTriggers: match.matchedTriggers,
+      score: match.score,
+    })),
+  );
   return { type: "context", additionalContext: formatContext(fresh) };
 }
 
@@ -520,7 +569,7 @@ async function main() {
     process.exit(0);
   }
 
-  const vendor = detectVendor(input);
+  const vendor = detectVendorFromInput(input, "prompt", import.meta.filename);
   const projectDir = getProjectDir(vendor, input);
   const sessionId = getSessionId(input);
   let prompt = normalizePromptInput(input.prompt);
@@ -530,7 +579,7 @@ async function main() {
   if (vendor === "antigravity" && !prompt) {
     const invocationNum = input.invocationNum;
     if (typeof invocationNum === "number" && invocationNum > 1) process.exit(0);
-    prompt = readAgyPrompt(input.transcriptPath);
+    prompt = readAgyPrompt(input.transcriptPath, input.lastUserInput);
   }
 
   // Build canonical inputs and delegate to run() — single logic source.
