@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.6](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.5...@gracefullight/biome-plugin@0.2.6) (2026-12-09)
+
+
+### Features
+
+* **biome-plugin:** test-smell GritQL rules + named re-export regression coverage ([#82](https://github.com/gracefullight/pkgs/issues/82)) ([f1cee39](https://github.com/gracefullight/pkgs/commit/f1cee39019aecda112e1c366d476b598293e64bd))
+
 ## [0.2.5](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.4...@gracefullight/biome-plugin@0.2.5) (2026-12-03)
 
 
