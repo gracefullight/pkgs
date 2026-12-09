@@ -66,13 +66,13 @@ it.each([[1], [2]])("each empty %d", (_n) => {});
 it("comment-only body", () => {
   // TODO: write this test
 });
-it.todo("unimplemented");
 `,
   );
 
   writeFileSync(
-    join(tempDir, "non-empty-tests.ts"),
-    `it("has statements", () => { const value = calc(); expect(value).toBe(4); });
+    join(tempDir, "todo-and-statements.ts"),
+    `it.todo("unimplemented");
+it("has statements", () => { const value = calc(); expect(value).toBe(4); });
 test("async has statements", async () => { const value = await load(); expect(value).toBeTruthy(); });
 it.each([[1], [2]])("each with assertion %d", (n) => { expect(double(n)).toBe(n * 2); });
 `,
@@ -84,7 +84,12 @@ it.each([[1], [2]])("each with assertion %d", (n) => { expect(double(n)).toBe(n 
 test("asserts nothing 2", async () => { await run(); });
 it.each([[1]])("each asserts nothing %d", (n) => { visit(n); });
 describe("group", () => { test("nested asserts nothing", () => { noop(); }); });
-it("smoke check", () => { boot(); });
+`,
+  );
+
+  writeFileSync(
+    join(tempDir, "no-assertion-allowed.ts"),
+    `it("smoke check", () => { boot(); });
 it("does not throw", () => { risky(); });
 it("never throws on bad input", () => { parseBad(); });
 it("has expect", () => { expect(calc()).toBe(4); });
@@ -190,9 +195,9 @@ describe("test-smells", () => {
       expect(output).not.toContain("unimplemented");
     });
 
-    it("does not report tests with statements", () => {
-      const output = runBiomeLint("non-empty-tests.ts");
-      expect(output).not.toContain("Test smell: this test body is empty");
+    it("does not report tests with statements or it.todo placeholders", () => {
+      const output = runBiomeLint("todo-and-statements.ts");
+      expect(output).not.toContain("Test smell");
     });
   });
 
@@ -208,12 +213,8 @@ describe("test-smells", () => {
     });
 
     it("allows smoke / does-not-throw titles and assertion helpers", () => {
-      const output = runBiomeLint("no-assertion-tests.ts");
-      expect(output).not.toContain("smoke check");
-      expect(output).not.toContain("does not throw");
-      expect(output).not.toContain("never throws");
-      expect(output).not.toContain("has expect");
-      expect(output).not.toContain("has assert");
+      const output = runBiomeLint("no-assertion-allowed.ts");
+      expect(output).not.toContain("Test smell");
     });
   });
 
