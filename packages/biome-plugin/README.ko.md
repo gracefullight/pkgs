@@ -20,6 +20,63 @@ bun add -D @gracefullight/biome-plugin
 }
 ```
 
+테스트 스멜 플러그인은 테스트 파일에 한정하고, **git push 훅**(예: [hk](https://github.com/jdx/hk))에서 강제하는 것을 권장합니다. CI가 아닙니다:
+
+```json
+{
+  "plugins": [
+    "node_modules/@gracefullight/biome-plugin/rules/no-relative-imports.grit",
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-focused-tests.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-test.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-assertion.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/tautological-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/self-compare-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    }
+  ]
+}
+```
+
+## hk로 강제하기 (push 훅)
+
+푸시마다 Biome(및 이 플러그인들)이 실행되는 `hk.pkl` 예시입니다. 새로운 검사는 GitHub CI가 아니라 push 훅에 넣습니다:
+
+```pkl
+amends "package://github.com/jdx/hk/releases/download/v2.7.0/hk@2.7.0#/Config.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["biome"] {
+    glob = List("*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.json", "*.jsonc", "*.css")
+    workspace_indicator = "biome.json"
+    dir = "{{workspace}}"
+    check = "bunx biome check --no-errors-on-unmatched {{workspace_files}}"
+    fix = "bunx biome check --write --no-errors-on-unmatched {{workspace_files}}"
+  }
+}
+
+hooks {
+  ["pre-push"] {
+    fix = false
+    steps = linters
+  }
+}
+```
+
+같은 `["biome"]` 스텝을 `pre-commit`에도 쓸 수 있습니다(`hooks { ["pre-commit"] { fix = false; steps = linters } }`). 플러그인은 Biome이 실행될 때만 보고합니다.
+
 ## 규칙
 
 ### no-relative-imports
@@ -53,6 +110,30 @@ export { bar } from "@/components";
 export type { Baz } from "@/models";
 export * from "@/all";
 ```
+
+## Test Smells
+
+이 플러그인들은 테스트 파일에 한정해서 적용하세요(`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — 사용법 스니펫 참고). 모두 error로 보고합니다.
+
+### no-focused-tests
+
+`it.only`, `test.only`, `describe.only`, `fit`, `fdescribe`를 탐지합니다. 포커스된 실행은 나머지 테스트를 조용히 건너뛰므로, 전체 스위트가 거의 실행되지 않았는데도 초록불이 켜집니다.
+
+### no-empty-test
+
+본문이 비어 있는 테스트(`it("todo", () => {})`, 주석만 있는 본문)를 탐지합니다. `it` / `test` / `.concurrent` / `.each` 대상입니다. 의도된 플레이스홀더는 `it.todo("...")`를 사용하세요.
+
+### no-assertion
+
+본문에 `expect()`, `assert()`, `expectTypeOf()`, `expect.*`, `assert.*`, 또는 `expect*` / `assert*` / `verify*` 형태의 헬퍼 호출이 없는 테스트를 탐지합니다. "예외만 안 나면 통과" 테스트는 제목에 명시하세요: `smoke`, `does not throw`, `doesn't throw`, `without throwing`, `never throws`가 포함된 제목은 허용됩니다.
+
+### tautological-expect
+
+테스트 대상 코드가 만든 값이 아닌 리터럴끼리 비교하는 단언을 탐지합니다: `expect(true).toBe(true)`, `expect(1).toBeTruthy()`, `expect(null).toBeNull()` (`.not` 형태 포함).
+
+### self-compare-expect
+
+`expect(x).toBe(x)`처럼 값과 자기 자신을 비교하는 단언을 탐지합니다(`toEqual`, `toStrictEqual`, `toMatchObject` 포함). `expect(f(a)).toEqual(f(a))` 같은 두 번의 호출은 결정론 검사이므로 허용됩니다.
 
 ## 제한사항
 

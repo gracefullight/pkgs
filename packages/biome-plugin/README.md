@@ -20,6 +20,63 @@ Add to your `biome.json`:
 }
 ```
 
+Test-smell plugins should be scoped to test files, and are meant to be enforced from your **git push hook** (e.g. [hk](https://github.com/jdx/hk)), not CI:
+
+```json
+{
+  "plugins": [
+    "node_modules/@gracefullight/biome-plugin/rules/no-relative-imports.grit",
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-focused-tests.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-test.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-assertion.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/tautological-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/self-compare-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    }
+  ]
+}
+```
+
+## Enforcement with hk (push hook)
+
+Example `hk.pkl` step that lints with Biome (and therefore these plugins) on every push — new checks belong in push hooks, not GitHub CI:
+
+```pkl
+amends "package://github.com/jdx/hk/releases/download/v2.7.0/hk@2.7.0#/Config.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["biome"] {
+    glob = List("*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.json", "*.jsonc", "*.css")
+    workspace_indicator = "biome.json"
+    dir = "{{workspace}}"
+    check = "bunx biome check --no-errors-on-unmatched {{workspace_files}}"
+    fix = "bunx biome check --write --no-errors-on-unmatched {{workspace_files}}"
+  }
+}
+
+hooks {
+  ["pre-push"] {
+    fix = false
+    steps = linters
+  }
+}
+```
+
+The same `["biome"]` step works as a `pre-commit` step (`hooks { ["pre-commit"] { fix = false; steps = linters } }`) if you want earlier feedback; the plugin only reports when Biome runs.
+
 ## Rules
 
 ### no-relative-imports
@@ -52,6 +109,78 @@ const lazy = await import("@/lazy");
 export { bar } from "@/components";
 export type { Baz } from "@/models";
 export * from "@/all";
+```
+
+## Test smells
+
+Scope these plugins to test files (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — see the Usage snippet above). All report as errors.
+
+### no-focused-tests
+
+Flags `it.only`, `test.only`, `describe.only`, `fit`, and `fdescribe`. A focused run silently skips every other test, so a green suite may have run almost nothing.
+
+```typescript
+// ❌ Error
+it.only("math", () => { ... });
+fit("jest focus", () => { ... });
+
+// ✅ OK
+it("math", () => { ... });
+```
+
+### no-empty-test
+
+Flags test bodies with no statements (`it("todo", () => {})`, comment-only bodies) for `it` / `test` / `.concurrent` / `.each`. Use `it.todo("...")` for intentional placeholders.
+
+```typescript
+// ❌ Error
+it("works", () => {});
+
+// ✅ OK
+it.todo("works");
+it("works", () => { expect(double(2)).toBe(4); });
+```
+
+### no-assertion
+
+Flags tests with no `expect()`, `assert()`, `expectTypeOf()`, `expect.*`, `assert.*`, or helpers named `expect*` / `assert*` / `verify*` in the body. A test that only checks "this does not throw" should say so in its title: titles containing `smoke`, `does not throw`, `doesn't throw`, `without throwing`, or `never throws` are allowed.
+
+```typescript
+// ❌ Error
+it("calls the api", () => { client.ping(); });
+
+// ✅ OK
+it("calls the api", () => { expect(client.ping()).toBe("pong"); });
+it("smoke", () => { client.ping(); });
+```
+
+### tautological-expect
+
+Flags assertions that compare values no code under test produced: a literal actual (`expect(true).toBe(true)`, `expect(1).toBeTruthy()`, `expect(null).toBeNull()`) or a literal expected against a literal actual, including the `.not` form.
+
+```typescript
+// ❌ Error
+expect(true).toBe(true);
+expect(1).toBeTruthy();
+expect("a").toBe("a");
+
+// ✅ OK
+expect(result).toBe(true);
+expect(4).toBe(calc());
+```
+
+### self-compare-expect
+
+Flags `expect(x).toBe(x)` (also `toEqual`, `toStrictEqual`, `toMatchObject`) — a value compared with itself always passes. Two separate calls like `expect(f(a)).toEqual(f(a))` are a determinism check and stay allowed.
+
+```typescript
+// ❌ Error
+const x = calc();
+expect(x).toBe(x);
+
+// ✅ OK
+expect(calc()).toBe(4);
+expect(f(a)).toEqual(f(a)); // determinism check
 ```
 
 ## Limitations

@@ -1,0 +1,16 @@
+// Test smell: `expect(x).toBe(x)` compares a value with itself. Two calls
+// (`expect(f(a)).toEqual(f(a))`) are a determinism check and stay allowed.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/self-compare-expect.grit.
+language js
+
+`expect($value).$matcher($value)` as $call where {
+  $matcher <: or {
+    `toBe`,
+    `toEqual`,
+    `toStrictEqual`,
+    `toMatchObject`
+  },
+  not $value <: contains JsCallExpression(),
+  not $value <: contains JsNewExpression(),
+  register_diagnostic(span=$call, message="Test smell: this expect() compares a value with itself, so it always passes.", severity="error")
+}

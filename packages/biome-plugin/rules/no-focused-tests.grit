@@ -1,0 +1,14 @@
+// Test smell: a focused test (.only, fit, fdescribe) runs only itself and
+// silently skips every other test in the suite, so CI reports green while
+// most of the suite never ran. Remove the focus before pushing.
+language js
+
+or {
+  `it.only($...)`,
+  `test.only($...)`,
+  `describe.only($...)`,
+  `fit($...)`,
+  `fdescribe($...)`
+} as $call where {
+  register_diagnostic(span=$call, message="Test smell: focused test (.only / fit / fdescribe) skips every other test. Remove the focus.", severity="error")
+}

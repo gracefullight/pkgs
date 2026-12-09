@@ -1,0 +1,25 @@
+// Test smell: an empty test body asserts nothing and passes whatever the
+// code does. Delete the placeholder or write the real assertions
+// (it.todo is the documented way to leave one).
+language js
+
+JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$name, $fn])) where {
+  $callee <: or {
+    `it`,
+    `test`,
+    `it.concurrent`,
+    `test.concurrent`,
+    `fit`,
+    JsCallExpression(callee=or {
+      `it.each`,
+      `test.each`,
+      `it.for`,
+      `test.for`
+    })
+  },
+  $fn <: or {
+    JsArrowFunctionExpression(body=JsFunctionBody(statements=[])),
+    JsFunctionExpression(body=JsFunctionBody(statements=[]))
+  },
+  register_diagnostic(span=$name, message="Test smell: this test body is empty, so it passes whatever the code does. Use it.todo or write assertions.", severity="error")
+}

@@ -20,6 +20,9 @@
     "static-analysis",
     "code-quality",
     "no-relative-imports",
+    "test-smells",
+    "vitest",
+    "jest",
     "typescript",
     "imports",
     "alias"
