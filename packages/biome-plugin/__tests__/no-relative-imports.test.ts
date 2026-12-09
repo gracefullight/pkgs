@@ -178,7 +178,11 @@ import { c } from "../../../../deep/nested/path";
 
   writeFileSync(
     join(tempDir, "deep-relative-exports.ts"),
-    `export { qux } from "../../exports";\n`,
+    `export { qux } from "../../exports";
+export { a, b } from "../multi";
+export { c as alias } from "../alias";
+export { default } from "../defaults";
+`,
   );
 });
 
@@ -397,6 +401,27 @@ describe("no-relative-imports", () => {
     it("detects deeply nested export paths", () => {
       const output = runBiomeLint("deep-relative-exports.ts");
       expect(output).toContain("../../exports");
+      expect(output).toContain("Avoid relative export path");
+    });
+
+    // Regression guards for the older-Biome gap documented in
+    // troubleshooting.md: named re-exports were sometimes not matched in
+    // certain file contexts. Verified fixed by @biomejs/biome 2.5.15.
+    it("detects multi-specifier named re-export", () => {
+      const output = runBiomeLint("deep-relative-exports.ts");
+      expect(output).toContain("../multi");
+      expect(output).toContain("Avoid relative export path");
+    });
+
+    it("detects aliased named re-export", () => {
+      const output = runBiomeLint("deep-relative-exports.ts");
+      expect(output).toContain("../alias");
+      expect(output).toContain("Avoid relative export path");
+    });
+
+    it("detects default re-export", () => {
+      const output = runBiomeLint("deep-relative-exports.ts");
+      expect(output).toContain("../defaults");
       expect(output).toContain("Avoid relative export path");
     });
   });

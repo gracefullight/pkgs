@@ -1,5 +1,9 @@
 # Troubleshooting Log: `no-relative-imports.grit`
 
+## Resolution (2026-12-09)
+
+The named-re-export gap described below is **fixed by the `@biomejs/biome` devDependency bump to ^2.5.15** (no rule change was needed). Verified directly against the 2.5.15 binary: `export { d } from "../../exports";` as the sole file content, multi-specifier (`export { a, b } from "../x"`), aliased (`export { c as alias } from "../x"`), and `export { default } from "../x"` all produce the diagnostic. Regression tests live in `__tests__/no-relative-imports.test.ts` (deep-relative-exports.ts cases). The investigation below is kept for history; if you are on Biome < 2.5 and see the same symptom, upgrade Biome first.
+
 ## Objective
 Refine the `no-relative-imports.grit` rule to accurately detect all forms of relative import and export paths, specifically deeply nested ones, while correctly handling export statements.
 

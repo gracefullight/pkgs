@@ -1,0 +1,35 @@
+// Test smell: a test that asserts nothing passes whatever the code does.
+// Counts expect(), assert(), and helpers named expect*/assert*/verify*. A
+// test that only checks "this does not throw" says so in its title
+// ("smoke", "does not throw").
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/no-assertion.grit.
+language js
+
+JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$name, $fn])) where {
+  $callee <: or {
+    `it`,
+    `test`,
+    `it.concurrent`,
+    `test.concurrent`,
+    JsCallExpression(callee=or {
+      `it.each`,
+      `test.each`,
+      `it.for`,
+      `test.for`
+    })
+  },
+  $fn <: or {
+    JsArrowFunctionExpression(body=JsFunctionBody(statements=$statements)),
+    JsFunctionExpression(body=JsFunctionBody(statements=$statements))
+  },
+  not $statements <: contains or {
+    `expect($_)`,
+    `expect.$_($...)`,
+    `expectTypeOf($...)`,
+    `assert($...)`,
+    `assert.$_($...)`,
+    JsCallExpression(callee=r"^(?:.*\.)?(?:assert|expect|verify)(?:[A-Z_]\w*)?$")
+  },
+  not $name <: r"(?is).*(?:smoke|does not throw|doesn't throw|without throwing|never throws).*",
+  register_diagnostic(span=$name, message="Test smell: this test asserts nothing, so it passes whatever the code does. Add an expect(), or say \"smoke\" / \"does not throw\" in the title.", severity="error")
+}

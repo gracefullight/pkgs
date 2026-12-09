@@ -1,0 +1,36 @@
+// Test smell: the assertion compares values no code under test produced,
+// so it passes whatever the code does. `expect(true).toBe(true)`,
+// `expect(1).toBeTruthy()`, `expect(x).toEqual(x)`.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/tautological-expect.grit.
+language js
+
+or {
+  `expect($actual).$matcher()`,
+  `expect($actual).$matcher($expected)` where {
+    or {
+      $expected <: JsBooleanLiteralExpression(),
+      $expected <: JsNumberLiteralExpression(),
+      $expected <: JsStringLiteralExpression(),
+      $expected <: `null`,
+      $expected <: `undefined`
+    }
+  },
+  `expect($actual).not.$matcher($expected)` where {
+    or {
+      $expected <: JsBooleanLiteralExpression(),
+      $expected <: JsNumberLiteralExpression(),
+      $expected <: JsStringLiteralExpression(),
+      $expected <: `null`,
+      $expected <: `undefined`
+    }
+  }
+} as $call where {
+  or {
+    $actual <: JsBooleanLiteralExpression(),
+    $actual <: JsNumberLiteralExpression(),
+    $actual <: JsStringLiteralExpression(),
+    $actual <: `null`,
+    $actual <: `undefined`
+  },
+  register_diagnostic(span=$call, message="Test smell: this expect() checks a literal, not a value the code under test produced, so it always passes.", severity="error")
+}
