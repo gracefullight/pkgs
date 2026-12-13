@@ -19,6 +19,10 @@ on:
           - create-fullstack-starter
           - ng-daum-address
           - biome-plugin
+          - react-share
+          - tems-trp-parser
+          - markdown
+          - modelscope-image-mcp
           - saju-dart
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
@@ -62,6 +66,9 @@ jobs:
           inputs.package != 'log-redaction' && inputs.package != 'saju-dart')
       ) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -104,7 +111,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
         if: steps.check-npm.outputs.has_npm_packages == 'true'
@@ -130,18 +136,38 @@ jobs:
 
       - name: Publish changed packages
         if: steps.check-npm.outputs.has_npm_packages == 'true'
+        env:
+          PATHS: ${{ steps.resolve.outputs.paths }}
         run: |
-          PATHS='${{ steps.resolve.outputs.paths }}'
+          node --version
+          npm --version
+          npm_version="$(npm --version)"
+          required_version="11.5.1"
+          lowest="$(printf '%s\n%s\n' "$required_version" "$npm_version" | sort -V | head -n 1)"
+          if [ "$lowest" != "$required_version" ]; then
+            echo "npm $npm_version is older than $required_version; upgrading npm..."
+            npm install -g npm@latest
+            npm_version="$(npm --version)"
+            echo "Upgraded npm to $npm_version"
+            lowest="$(printf '%s\n%s\n' "$required_version" "$npm_version" | sort -V | head -n 1)"
+            if [ "$lowest" != "$required_version" ]; then
+              echo "::error::npm $npm_version is older than $required_version, which trusted publishing requires."
+              exit 1
+            fi
+          fi
+
           for pkg in $(echo "$PATHS" | jq -r '.[]'); do
             if [[ "$pkg" == packages/* ]] && [[ "$pkg" != *"-dart" ]] && [[ "$pkg" != "packages/zotero-plugin-uts" ]] && [[ "$pkg" != "packages/log-redaction" ]]; then
-               echo "Publishing $pkg..."
-               cd "$pkg"
-               bun publish --access public
-               cd -
+              pkg_name=$(jq -er '.name' "$pkg/package.json")
+              pkg_version=$(jq -er '.version' "$pkg/package.json")
+              if npm view "$pkg_name@$pkg_version" version >/dev/null 2>&1; then
+                echo "$pkg_name@$pkg_version is already on npm; skipping publish."
+                continue
+              fi
+              echo "Publishing $pkg_name@$pkg_version ($pkg)..."
+              (cd "$pkg" && npm publish --access public)
             fi
           done
-        env:
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   publish-dart:
     needs: release-please
