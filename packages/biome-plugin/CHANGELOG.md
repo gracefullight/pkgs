@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.7](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.6...@gracefullight/biome-plugin@0.2.7) (2026-12-14)
+
+
+### Features
+
+* **biome-plugin:** add remaining 6 test-smell GritQL rules ([#85](https://github.com/gracefullight/pkgs/issues/85)) ([8155e07](https://github.com/gracefullight/pkgs/commit/8155e0751a79e954a0d91ba9776110bbc2c02999))
+
 ## [0.2.6](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.5...@gracefullight/biome-plugin@0.2.6) (2026-12-09)
 
 
