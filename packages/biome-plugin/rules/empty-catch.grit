@@ -1,0 +1,8 @@
+// Test smell: an empty catch in a test swallows the failure it should
+// report. Use expect(...).toThrow / rejects, or assert on the error.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/empty-catch.grit.
+language js
+
+JsCatchClause(body=JsBlockStatement(statements=[])) as $catch where {
+  register_diagnostic(span=$catch, message="Test smell: an empty catch block lets the test pass whether or not the code throws.", severity="error")
+}

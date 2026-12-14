@@ -1,0 +1,16 @@
+// Test smell: `expect(x);` or `expect(x).toBeTruthy;` never asserts.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/expect-without-matcher.grit.
+language js
+
+or {
+  JsExpressionStatement(expression=`expect($value)`),
+  JsExpressionStatement(expression=`expect($value).$matcher`) where {
+    not $matcher <: or {
+      `resolves`,
+      `rejects`,
+      `not`
+    }
+  }
+} as $statement where {
+  register_diagnostic(span=$statement, message="Test smell: expect() without a called matcher asserts nothing.", severity="error")
+}

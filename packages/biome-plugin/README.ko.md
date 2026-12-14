@@ -45,6 +45,30 @@ bun add -D @gracefullight/biome-plugin
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/self-compare-expect.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/conditional-only-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/empty-catch.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/expect-without-matcher.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/sleepy-test.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/standalone-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/unawaited-async-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
 }
@@ -113,7 +137,7 @@ export * from "@/all";
 
 ## Test Smells
 
-이 플러그인들은 테스트 파일에 한정해서 적용하세요(`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — 사용법 스니펫 참고). 모두 error로 보고합니다.
+이 플러그인들은 테스트 파일에 한정해서 적용하세요(`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — 사용법 스니펫 참고). `sleepy-test`(warning)를 제외하고 모두 error로 보고합니다.
 
 ### no-focused-tests
 
@@ -134,6 +158,30 @@ export * from "@/all";
 ### self-compare-expect
 
 `expect(x).toBe(x)`처럼 값과 자기 자신을 비교하는 단언을 탐지합니다(`toEqual`, `toStrictEqual`, `toMatchObject` 포함). `expect(f(a)).toEqual(f(a))` 같은 두 번의 호출은 결정론 검사이므로 허용됩니다.
+
+### conditional-only-expect
+
+테스트 안의 모든 `expect()`가 조건문, 반복문, 또는 `catch` 블록 안에서만 실행되어 거짓 분기나 빈 컬렉션에서 단언 없이 통과할 수 있는 경우를 탐지합니다. 무조건 실행되는 단언이 함께 있거나 `if`/`else` 양쪽 모두에서 단언하거나, 배열 리터럴을 순회하거나(`for (const x of [1, 2])`), `expect.hasAssertions()` / `expect.assertions(n)`을 호출한 경우는 허용됩니다.
+
+### empty-catch
+
+테스트에서 실패를 삼켜 버리는 빈 `catch` 블록(`catch (err) {}`, `catch {}`, 주석만 있는 `catch`)을 탐지합니다. `expect(...).toThrow()` / `.rejects`를 사용하거나 잡은 에러를 단언하세요.
+
+### expect-without-matcher
+
+`expect(x);`나 호출되지 않은 matcher 프로퍼티(`expect(x).toBeTruthy;`)처럼 아무것도 단언하지 않는 구문을 탐지합니다.
+
+### sleepy-test
+
+0이 아닌 숫자 리터럴 지연을 사용하는 `setTimeout(cb, delay)` 호출에 warning을 보고합니다. 가짜 타이머(`vi.useFakeTimers()`)나 이벤트 대기를 사용하세요(`setTimeout(cb, 0)`은 허용됩니다).
+
+### standalone-expect
+
+`describe()` 본문 바로 아래나 모듈 최상단에 놓인 `expect()`를 탐지합니다. 테스트가 아니라 수집 시점에 실행되므로 어떤 테스트에서도 보고되지 않습니다.
+
+### unawaited-async-expect
+
+`await`, `return`, 변수 저장(가짜 타이머 패턴에서 나중에 `await`하기 위한 저장) 없이 호출된 `expect(...).resolves.*` / `expect(...).rejects.*` 비동기 단언을 탐지합니다.
 
 ## 제한사항
 
