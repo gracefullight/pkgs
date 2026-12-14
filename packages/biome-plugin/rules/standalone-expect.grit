@@ -1,0 +1,24 @@
+// Test smell: an expect() directly in a describe() body (or at module top
+// level) runs during collection, outside any test, so no test reports it.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/standalone-expect.grit.
+language js
+
+JsExpressionStatement(expression=$assertion) as $statement where {
+  $assertion <: or {
+    `expect($_).$_($...)`,
+    `expect($_).not.$_($...)`,
+    `expect($_)`
+  },
+  or {
+    not $statement <: within JsFunctionBody(),
+    and {
+      $statement <: within `describe($name, $fn)`,
+      not $statement <: within or {
+        JsCallExpression(callee=$inner_callee) where { not $inner_callee <: `describe` },
+        JsFunctionDeclaration(),
+        JsVariableDeclarator()
+      }
+    }
+  },
+  register_diagnostic(span=$statement, message="Test smell: expect() outside a test body runs at collection time and is never reported by a test.", severity="error")
+}

@@ -45,6 +45,30 @@ Test-smell plugins should be scoped to test files, and are meant to be enforced 
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/self-compare-expect.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/conditional-only-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/empty-catch.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/expect-without-matcher.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/sleepy-test.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/standalone-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/unawaited-async-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
 }
@@ -113,7 +137,7 @@ export * from "@/all";
 
 ## Test smells
 
-Scope these plugins to test files (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — see the Usage snippet above). All report as errors.
+Scope these plugins to test files (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — see the Usage snippet above). All report as errors except `sleepy-test`, which reports as a warning.
 
 ### no-focused-tests
 
@@ -181,6 +205,99 @@ expect(x).toBe(x);
 // ✅ OK
 expect(calc()).toBe(4);
 expect(f(a)).toEqual(f(a)); // determinism check
+```
+
+### conditional-only-expect
+
+Flags tests where every `expect()` lives inside a conditional branch, loop, or `catch` block, so a falsy branch or empty collection lets the test pass having asserted nothing. Tests that also assert unconditionally, assert in both `if` and `else`, iterate over a literal array (`for (const x of [1, 2])`), or call `expect.hasAssertions()` / `expect.assertions(n)` are allowed.
+
+```typescript
+// ❌ Error
+it("checks items", () => {
+  for (const item of getItems()) {
+    expect(item).toBeDefined();
+  }
+});
+
+// ✅ OK
+it("checks items", () => {
+  const items = getItems();
+  expect(items.length).toBeGreaterThan(0);
+  for (const item of items) {
+    expect(item).toBeDefined();
+  }
+});
+```
+
+### empty-catch
+
+Flags empty `catch` blocks (`catch (err) {}`, `catch {}`, or comment-only `catch` bodies) that swallow failures a test should report. Use `expect(...).toThrow()` / `.rejects` or assert on the caught error.
+
+```typescript
+// ❌ Error
+try { risky(); } catch (err) {}
+
+// ✅ OK
+expect(() => risky()).toThrow();
+```
+
+### expect-without-matcher
+
+Flags `expect(x);` and uncalled matcher properties (`expect(x).toBeTruthy;`) that never assert anything.
+
+```typescript
+// ❌ Error
+expect(calc());
+expect(calc()).toBeTruthy;
+
+// ✅ OK
+expect(calc()).toBeTruthy();
+```
+
+### sleepy-test
+
+Warns (`severity="warn"`) on `setTimeout(cb, delay)` calls with a non-zero numeric literal delay. Prefer fake timers (`vi.useFakeTimers()`) or awaiting the event itself; `setTimeout(cb, 0)` microtask yields stay allowed.
+
+```typescript
+// ⚠️ Warning
+await new Promise((resolve) => setTimeout(resolve, 100));
+
+// ✅ OK
+vi.useFakeTimers();
+vi.advanceTimersByTime(100);
+```
+
+### standalone-expect
+
+Flags `expect()` statements directly inside a `describe()` body or at module top level. They execute during collection rather than inside a test, so no test reports them.
+
+```typescript
+// ❌ Error
+describe("suite", () => {
+  expect(calc()).toBe(4);
+  it("works", () => { expect(calc()).toBe(4); });
+});
+
+// ✅ OK
+describe("suite", () => {
+  it("works", () => { expect(calc()).toBe(4); });
+});
+```
+
+### unawaited-async-expect
+
+Flags `expect(...).resolves.*` and `expect(...).rejects.*` assertions that are neither `await`ed, `return`ed, nor stored in a variable (for example, to await after advancing fake timers).
+
+```typescript
+// ❌ Error
+it("loads", async () => {
+  expect(load()).resolves.toBe(4);
+});
+
+// ✅ OK
+it("loads", async () => {
+  await expect(load()).resolves.toBe(4);
+});
 ```
 
 ## Limitations

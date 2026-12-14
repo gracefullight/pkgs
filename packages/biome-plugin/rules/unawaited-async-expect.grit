@@ -1,0 +1,20 @@
+// Test smell: `expect(p).resolves.toBe(x)` that is neither awaited,
+// returned nor kept in a variable (the fake-timer pattern awaits it later)
+// settles after the test has already passed.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/unawaited-async-expect.grit.
+language js
+
+or {
+  `expect($value).$mode.$matcher($...)`,
+  `expect($value).$mode.not.$matcher($...)`
+} as $call where {
+  $mode <: or {
+    `resolves`,
+    `rejects`
+  },
+  not $call <: within JsAwaitExpression(),
+  not $call <: within JsReturnStatement(),
+  not $call <: within JsArrowFunctionExpression(body=$call),
+  not $call <: within JsVariableDeclarator(),
+  register_diagnostic(span=$call, message="Test smell: an async expect() that is not awaited or returned can pass after the test ends.", severity="error")
+}

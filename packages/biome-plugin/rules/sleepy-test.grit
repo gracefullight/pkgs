@@ -1,0 +1,10 @@
+// Report-only smell: a real-time wait makes the test slow and flaky. Prefer
+// fake timers (vi.useFakeTimers) or awaiting the event itself.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/sleepy-test.grit.
+language js
+
+`setTimeout($callback, $delay)` as $call where {
+  $delay <: JsNumberLiteralExpression(),
+  not $delay <: `0`,
+  register_diagnostic(span=$call, message="Sleepy test: waiting on a real timer; prefer fake timers or awaiting the event.", severity="warn")
+}

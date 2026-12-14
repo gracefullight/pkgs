@@ -1,0 +1,46 @@
+// Test smell: every expect() in the test runs only under if/loop/catch, so
+// a falsy branch or an empty collection lets the test pass having asserted
+// nothing. Assert one thing unconditionally (that the collection is not
+// empty, that the branch was taken), or call expect.hasAssertions().
+// Unlike lint/suspicious/noConditionalExpect, a test that also asserts
+// unconditionally is fine: it cannot pass vacuously.
+// Ported from first-fluke/dahaejo scripts/biome-test-smells/conditional-only-expect.grit.
+language js
+
+JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$name, $fn])) as $test where {
+  $callee <: or {
+    `it`,
+    `test`,
+    `it.concurrent`,
+    `test.concurrent`,
+    JsCallExpression(callee=or {
+      `it.each`,
+      `test.each`,
+      `it.for`,
+      `test.for`
+    })
+  },
+  $fn <: or {
+    JsArrowFunctionExpression(body=JsFunctionBody(statements=$statements)),
+    JsFunctionExpression(body=JsFunctionBody(statements=$statements))
+  },
+  $statements <: contains `expect($_)`,
+  not $statements <: some or {
+    JsExpressionStatement(expression=contains or {
+      `expect($_)`,
+      `expect.hasAssertions()`,
+      `expect.assertions($_)`
+    }),
+    JsReturnStatement(argument=contains `expect($_)`),
+    JsVariableStatement(declaration=contains `expect($_)`),
+    JsTryStatement(body=contains `expect($_)`),
+    JsTryFinallyStatement(body=contains `expect($_)`),
+    JsBlockStatement(statements=contains `expect($_)`),
+    JsIfStatement(consequent=contains `expect($_)`, else_clause=JsElseClause(alternate=contains `expect($_)`)),
+    JsForOfStatement(expression=or {
+      JsArrayExpression(),
+      TsAsExpression(expression=JsArrayExpression())
+    }, body=contains `expect($_)`)
+  },
+  register_diagnostic(span=$name, message="Test smell: every expect() in this test is conditional (if/loop/catch), so it can pass without asserting. Assert unconditionally or call expect.hasAssertions().", severity="error")
+}
