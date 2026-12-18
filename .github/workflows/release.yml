@@ -110,7 +110,7 @@ jobs:
         if: steps.check-npm.outputs.has_npm_packages == 'true'
         uses: actions/setup-node@v4
         with:
-          node-version: 26.15.1
+          node-version: 26.x
 
       - name: Install dependencies
         if: steps.check-npm.outputs.has_npm_packages == 'true'
