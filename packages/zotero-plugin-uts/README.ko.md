@@ -63,7 +63,7 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## 라이선스
 
-MIT License - 자세한 내용은 [LICENSE](../../LICENSE)를 참조하세요.
+MIT + NO CLAUDE License (MITNC-1.0) - 자세한 내용은 [LICENSE](../../LICENSE)를 참조하세요.
 
 ## 제작자
 

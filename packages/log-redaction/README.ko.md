@@ -3,7 +3,7 @@
 [English](./README.md) | **한국어**
 
 [![PyPI version](https://img.shields.io/pypi/v/log-redaction.svg)](https://pypi.org/project/log-redaction/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 Python 로그에 섞인 자격증명을 마스킹합니다. structlog 이벤트, 표준 라이브러리 로그 레코드, 예외 트레이스백을 모두 덮습니다. 코어는 의존성이 없습니다.
 
@@ -142,4 +142,4 @@ LogRedactionPlugin(redactor)  # Litestar 플러그인
 
 ## 라이선스
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

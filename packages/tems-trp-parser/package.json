@@ -50,7 +50,7 @@
     "url": "https://github.com/gracefullight/pkgs.git",
     "directory": "packages/tems-trp-parser"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "funding": {
     "type": "github",
     "url": "https://github.com/sponsors/gracefullight"

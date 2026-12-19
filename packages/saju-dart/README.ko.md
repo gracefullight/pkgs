@@ -3,7 +3,7 @@
 [English](./README.md) | **한국어**
 
 [![pub version](https://img.shields.io/pub/v/saju.svg)](https://pub.dev/packages/saju)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 사주명리(四柱命理)를 계산하고 포괄적으로 분석하는 Dart/Flutter 라이브러리입니다.
 
@@ -212,4 +212,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## 라이선스
 
-MIT © [gracefullight](https://github.com/gracefullight)
+MIT + NO CLAUDE License (MITNC-1.0) © [gracefullight](https://github.com/gracefullight)

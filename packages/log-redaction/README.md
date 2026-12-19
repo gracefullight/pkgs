@@ -3,7 +3,7 @@
 **English** | [한국어](./README.ko.md)
 
 [![PyPI version](https://img.shields.io/pypi/v/log-redaction.svg)](https://pypi.org/project/log-redaction/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 Mask credentials in Python logs. It covers structlog events, standard-library log records and exception tracebacks. The core has no dependencies.
 
@@ -142,4 +142,4 @@ LogRedactionPlugin(redactor)  # Litestar plugin
 
 ## License
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

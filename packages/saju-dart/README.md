@@ -3,7 +3,7 @@
 **English** | [한국어](./README.ko.md)
 
 [![pub version](https://img.shields.io/pub/v/saju.svg)](https://pub.dev/packages/saju)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 A Dart/Flutter library for calculating Four Pillars of Destiny (Saju, 四柱命理) with comprehensive analysis features.
 
@@ -212,4 +212,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## License
 
-MIT © [gracefullight](https://github.com/gracefullight)
+MIT + NO CLAUDE License (MITNC-1.0) © [gracefullight](https://github.com/gracefullight)

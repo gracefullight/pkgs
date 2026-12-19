@@ -3,7 +3,7 @@
 > 커스텀 정규식을 지원하는 Git 브랜치 이름 유효성 검사 도구
 
 [![npm version](https://img.shields.io/npm/v/@gracefullight/validate-branch.svg)](https://www.npmjs.com/package/@gracefullight/validate-branch)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 [English](./README.md) | **한국어**
 
@@ -455,7 +455,7 @@ node bin/validate-branch.js --test invalid-name --regexp "^(main|develop)$"
 
 ## 라이선스
 
-MIT © [gracefullight](https://github.com/gracefullight)
+MIT + NO CLAUDE License (MITNC-1.0) © [gracefullight](https://github.com/gracefullight)
 
 ## 관련 프로젝트
 

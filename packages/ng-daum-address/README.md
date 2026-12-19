@@ -128,4 +128,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## License
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).
