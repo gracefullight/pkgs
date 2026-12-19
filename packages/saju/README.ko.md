@@ -3,7 +3,7 @@
 > 유연한 날짜 어댑터를 지원하는 사주(四柱命理) 계산 TypeScript 라이브러리
 
 [![npm version](https://img.shields.io/npm/v/@gracefullight/saju.svg)](https://www.npmjs.com/package/@gracefullight/saju)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 [English](./README.md) | **한국어**
 
@@ -946,7 +946,7 @@ All files          |   91.45 |    80.68 |   96.55 |   91.45
 
 ## 라이선스
 
-MIT © [gracefullight](https://github.com/gracefullight)
+MIT + NO CLAUDE License (MITNC-1.0) © [gracefullight](https://github.com/gracefullight)
 
 ## 크레딧
 

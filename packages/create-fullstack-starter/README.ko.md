@@ -3,7 +3,7 @@
 > Fullstack Starter 템플릿을 빠르게 생성하는 CLI 도구
 
 [![npm version](https://img.shields.io/npm/v/create-fullstack-starter.svg)](https://www.npmjs.com/package/create-fullstack-starter)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 [English](./README.md) | **한국어**
 
@@ -65,4 +65,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## 라이선스
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

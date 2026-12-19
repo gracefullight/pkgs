@@ -3,7 +3,7 @@
 > TypeScript library for calculating Four Pillars of Destiny (Saju, 四柱命理) with flexible date adapter support.
 
 [![npm version](https://img.shields.io/npm/v/@gracefullight/saju.svg)](https://www.npmjs.com/package/@gracefullight/saju)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 **English** | [한국어](./README.ko.md)
 
@@ -946,7 +946,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 
-MIT © [gracefullight](https://github.com/gracefullight)
+MIT + NO CLAUDE License (MITNC-1.0) © [gracefullight](https://github.com/gracefullight)
 
 ## Credits
 

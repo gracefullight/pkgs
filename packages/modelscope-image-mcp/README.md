@@ -3,7 +3,7 @@
 > MCP server for ModelScope API-Inference image generation
 
 [![npm version](https://img.shields.io/npm/v/@gracefullight/modelscope-image-mcp.svg)](https://www.npmjs.com/package/@gracefullight/modelscope-image-mcp)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 **English** | [한국어](./README.ko.md)
 
@@ -110,4 +110,4 @@ const path = await saveImage("./generated-images", image.bytes, image.contentTyp
 
 ## License
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

@@ -42,4 +42,4 @@ Code fences and inline code are preserved as-is. The package also exposes `analy
 
 ## License
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

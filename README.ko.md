@@ -1,6 +1,6 @@
 # Gracefullight's Packages
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 [English](./README.md) | **한국어**
 
@@ -43,4 +43,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## 라이선스
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).

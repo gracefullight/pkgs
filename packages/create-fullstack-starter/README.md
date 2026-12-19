@@ -3,7 +3,7 @@
 > CLI tool to quickly scaffold the Fullstack Starter template
 
 [![npm version](https://img.shields.io/npm/v/create-fullstack-starter.svg)](https://www.npmjs.com/package/create-fullstack-starter)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](./LICENSE)
 
 **English** | [한국어](./README.ko.md)
 
@@ -65,4 +65,4 @@ gh api --method PUT /user/starred/gracefullight/pkgs
 
 ## License
 
-MIT
+MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](./LICENSE).
