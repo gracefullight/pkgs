@@ -226,6 +226,78 @@ export * from "@/all";
 
 `await`, `return`, 변수 저장(가짜 타이머 패턴에서 나중에 `await`하기 위한 저장) 없이 호출된 `expect(...).resolves.*` / `expect(...).rejects.*` 비동기 단언을 탐지합니다.
 
+## 선택형 정책 규칙
+
+이 규칙들은 일반적인 모범 사례가 아니라 **프로젝트 정책**을 강제합니다. 운영체제의 `prefers-reduced-motion` 설정 대신 명시적인 제품 설정(예: 사용자의 `disableMotion` 설정)으로 모션을 제어하기로 정한 프로젝트에서만 사용하세요. 어떤 프리셋에도 포함되지 않으므로 직접 등록해야 합니다.
+
+```json
+{
+  "plugins": [
+    "node_modules/@gracefullight/biome-plugin/rules/no-reduced-motion.grit",
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-reduced-motion-css.grit",
+      "includes": ["**/*.css"]
+    }
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
+}
+```
+
+최소 Biome 버전: 위 설정 기준 **2.5.5**. Biome 2.0–2.2는 CSS 규칙을 컴파일하지 못합니다(CSS 노드 이름을 인식하지 못함). 2.3–2.4에서는 플러그인의 `{ "path", "includes" }` 형식이 동작하지 않아 문자열 경로로 등록할 때만 실행됩니다. `@custom-media`는 2.5.5부터 파싱됩니다. JS 규칙은 Biome 2 플러그인 지원만 있으면 됩니다.
+
+### no-reduced-motion
+
+JavaScript, TypeScript, JSX에서 OS 모션 감소 설정에 따른 분기를 보고합니다(모두 error).
+
+- `prefers-reduced-motion`, `motion-reduce:`, `motion-safe:`가 들어간 문자열 리터럴, JSX 속성 문자열, 템플릿 리터럴(대소문자 무시). 예: Tailwind 클래스, `matchMedia("(prefers-reduced-motion: reduce)")`
+- `useReducedMotion(...)` 호출
+- JSX `reducedMotion` prop (예: `<MotionConfig reducedMotion="user">`)
+
+```tsx
+// ❌ Error
+<div className="motion-reduce:animate-none motion-safe:animate-spin" />;
+window.matchMedia("(prefers-reduced-motion: reduce)");
+const reduce = useReducedMotion();
+<MotionConfig reducedMotion="user">{children}</MotionConfig>;
+
+// ✅ OK
+<div className={disableMotion ? "animate-none" : "animate-spin"} />;
+window.matchMedia("(min-width: 600px)");
+```
+
+### no-reduced-motion-css
+
+스타일시트에서 같은 분기를 보고합니다(모두 error). `**/*.css`로 범위를 지정하세요.
+
+보고 대상:
+
+- 모든 형태의 `prefers-reduced-motion` 미디어 기능(`(prefers-reduced-motion: reduce)`, `(prefers-reduced-motion: no-preference)`, 값 없는 `(prefers-reduced-motion)`). `@media` 안에서 `and`/`,`로 결합하거나 `not`으로 부정한 경우도 포함합니다.
+- `@custom-media`(Biome 2.5.5 이상), `@import ... (prefers-reduced-motion ...)`, CSS `if(media(prefers-reduced-motion ...))` 안의 같은 기능
+- `motion-reduce:` 또는 `motion-safe:` 후보가 있는 Tailwind `@apply` (`hover:motion-safe:...`처럼 겹친 경우 포함)
+- Tailwind `@variant motion-reduce` / `@variant motion-safe` 블록
+- Tailwind `@custom-variant motion-reduce` / `@custom-variant motion-safe` 재정의
+
+Tailwind 형태는 `css.parser.tailwindDirectives: true`가 필요합니다. 이 설정이 없으면 Biome이 해당 at-rule을 파싱 오류로 보고하고 플러그인은 이를 볼 수 없습니다. 미디어 기능 형태는 설정과 관계없이 보고됩니다.
+
+보고하지 않는 것: 관련 없는 미디어 기능(`min-width`, `prefers-color-scheme`, `prefers-reduced-transparency`), `.motion-reduce` 같은 일반 클래스 선택자, 다른 Tailwind variant, `content: "prefers-reduced-motion"` 같은 문자열 값.
+
+```css
+/* ❌ Error */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media not (prefers-reduced-motion) { .spinner { animation: spin 1s; } }
+@custom-media --reduced (prefers-reduced-motion: reduce);
+.card { @apply motion-safe:animate-spin; }
+@variant motion-reduce { .card { animation: none; } }
+
+/* ✅ OK */
+@media (min-width: 600px) { .spinner { animation: spin 1s; } }
+[data-motion="off"] .spinner { animation: none; }
+```
+
 ## 제한사항
 
 GritQL 플러그인은 패턴 매칭만 수행합니다. 이 규칙은 **모든** 상대 경로 import를 표시하며, `tsconfig.json`의 path alias 존재 여부를 동적으로 확인할 수 없습니다.
