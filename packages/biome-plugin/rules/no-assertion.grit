@@ -31,5 +31,5 @@ JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$name, $fn])) w
     JsCallExpression(callee=r"^(?:.*\.)?(?:assert|expect|verify)(?:[A-Z_]\w*)?$")
   },
   not $name <: r"(?is).*(?:smoke|does not throw|doesn't throw|without throwing|never throws).*",
-  register_diagnostic(span=$name, message="Test smell: this test asserts nothing, so it passes whatever the code does. Add an expect(), or say \"smoke\" / \"does not throw\" in the title.", severity="error")
+  register_diagnostic(span=$name, message="Test smell: this test asserts nothing, so it passes whatever the code does. Add an expect(), or say 'smoke' or 'does not throw' in the title.", severity="error")
 }
