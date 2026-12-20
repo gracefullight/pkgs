@@ -20,6 +20,49 @@ Add to your `biome.json`:
 }
 ```
 
+### Test rules preset (Biome 2.6.9+)
+
+The package ships a ready-made test config at `presets/test-rules.json`. Extend it by package name:
+
+```json
+{
+  "extends": ["@gracefullight/biome-plugin/test-rules"]
+}
+```
+
+The longer forms `"@gracefullight/biome-plugin/presets/test-rules.json"` and `"./node_modules/@gracefullight/biome-plugin/presets/test-rules.json"` load the same file. In a monorepo, a nested `biome.json` (`"root": false`) can use the same `extends` line; Biome finds the package in the nearest `node_modules` up the tree.
+
+The preset:
+
+- registers ten test-smell plugins (`no-empty-test`, `no-assertion`, `tautological-expect`, `self-compare-expect`, `conditional-only-expect`, `empty-catch`, `expect-without-matcher`, `sleepy-test`, `standalone-expect`, `unawaited-async-expect`), each scoped to `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**`;
+- turns on Biome's built-in test rules for the same files in an `overrides` block: `suspicious` `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`; `style` `useTestHooksOnTop`, `useTestHooksInOrder`; `nursery` `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes` (all `error`) and `useValidTestTitle` (`warn`).
+
+It leaves out `no-focused-tests`, because the built-in `noFocusedTests` already reports `.only`, `fit` and `fdescribe` (with an autofix), and `no-relative-imports`, which is not a test rule and depends on your path aliases. Add either one to your own `plugins` if you want it.
+
+Requirements:
+
+- **Biome 2.6.9 or later.** Each plugin entry uses `"resolutionKind": "config"` (added in Biome 2.6) so its `../rules/*.grit` path resolves from the preset file inside `node_modules`, not from your project. `noReturnInTest` and `useExpectToHaveLength` first appear in 2.6.9. Older versions stop with `Found an unknown key` configuration errors (2.5.x rejects `resolutionKind`).
+- The `includes` globs resolve from the `biome.json` that extends the preset, the same as globs you write yourself.
+- The nursery rules can be renamed or promoted in a later Biome release; if Biome reports an unknown rule after an upgrade, update this package.
+
+You can still change any setting after extending, for example turning a rule off for one project:
+
+```json
+{
+  "extends": ["@gracefullight/biome-plugin/test-rules"],
+  "overrides": [
+    {
+      "includes": ["e2e/**"],
+      "linter": { "rules": { "nursery": { "useValidTestTitle": "off" } } }
+    }
+  ]
+}
+```
+
+### Single rules
+
+On Biome versions before 2.6.9, or to pick individual rules, list the plugins yourself. File-scoped entries (`{ "path", "includes" }`) need Biome 2.5.15 or later.
+
 Test-smell plugins should be scoped to test files, and are meant to be enforced from your **git push hook** (e.g. [hk](https://github.com/jdx/hk)), not CI:
 
 ```json
