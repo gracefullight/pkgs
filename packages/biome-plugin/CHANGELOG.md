@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.10](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.9...@gracefullight/biome-plugin@0.2.10) (2026-12-20)
+
+
+### Features
+
+* **biome-plugin:** add opt-in no-reduced-motion rules for JS and CSS ([#93](https://github.com/gracefullight/pkgs/issues/93)) ([414d24b](https://github.com/gracefullight/pkgs/commit/414d24bde6c9813fb7a44f3fe725506b9f474007))
+
 ## [0.2.9](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.8...@gracefullight/biome-plugin@0.2.9) (2026-12-20)
 
 
