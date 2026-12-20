@@ -20,6 +20,49 @@ bun add -D @gracefullight/biome-plugin
 }
 ```
 
+### 테스트 규칙 프리셋 (Biome 2.6.9 이상)
+
+패키지에 바로 쓸 수 있는 테스트 설정 `presets/test-rules.json`이 들어 있습니다. 패키지 이름으로 확장합니다:
+
+```json
+{
+  "extends": ["@gracefullight/biome-plugin/test-rules"]
+}
+```
+
+긴 형태인 `"@gracefullight/biome-plugin/presets/test-rules.json"`과 `"./node_modules/@gracefullight/biome-plugin/presets/test-rules.json"`도 같은 파일을 불러옵니다. 모노레포에서는 하위 `biome.json`(`"root": false`)에서도 같은 `extends` 줄을 쓸 수 있습니다. Biome이 위쪽 디렉터리의 가장 가까운 `node_modules`에서 패키지를 찾습니다.
+
+프리셋 내용:
+
+- 테스트 스멜 플러그인 10개(`no-empty-test`, `no-assertion`, `tautological-expect`, `self-compare-expect`, `conditional-only-expect`, `empty-catch`, `expect-without-matcher`, `sleepy-test`, `standalone-expect`, `unawaited-async-expect`)를 등록하고, 각각 `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**`에만 적용합니다.
+- 같은 파일에 대해 `overrides` 블록으로 Biome 내장 테스트 규칙을 켭니다: `suspicious`의 `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`, `style`의 `useTestHooksOnTop`, `useTestHooksInOrder`, `nursery`의 `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes`(모두 `error`), `useValidTestTitle`(`warn`).
+
+`no-focused-tests`는 넣지 않았습니다. 내장 `noFocusedTests`가 `.only`, `fit`, `fdescribe`를 이미 잡고 자동 수정도 제공하기 때문입니다. `no-relative-imports`도 넣지 않았습니다. 테스트 규칙이 아니고 프로젝트의 경로 별칭에 따라 달라지기 때문입니다. 필요하면 직접 `plugins`에 추가하세요.
+
+요구 사항:
+
+- **Biome 2.6.9 이상.** 각 플러그인 항목은 `"resolutionKind": "config"`(Biome 2.6에서 추가)를 써서 `../rules/*.grit` 경로를 프로젝트가 아니라 `node_modules` 안의 프리셋 파일 위치에서 찾습니다. `noReturnInTest`와 `useExpectToHaveLength`는 2.6.9에서 처음 들어왔습니다. 이전 버전은 `Found an unknown key` 설정 오류를 내고 멈춥니다(2.5.x는 `resolutionKind`를 거부합니다).
+- `includes` glob은 프리셋을 확장하는 `biome.json` 위치를 기준으로 해석됩니다. 직접 쓴 glob과 같습니다.
+- nursery 규칙은 이후 Biome 릴리스에서 이름이 바뀌거나 다른 그룹으로 옮겨질 수 있습니다. 업그레이드 후 Biome이 알 수 없는 규칙이라고 하면 이 패키지를 업데이트하세요.
+
+확장한 뒤에도 설정을 바꿀 수 있습니다. 예를 들어 한 프로젝트에서 규칙 하나를 끄려면:
+
+```json
+{
+  "extends": ["@gracefullight/biome-plugin/test-rules"],
+  "overrides": [
+    {
+      "includes": ["e2e/**"],
+      "linter": { "rules": { "nursery": { "useValidTestTitle": "off" } } }
+    }
+  ]
+}
+```
+
+### 개별 규칙
+
+Biome 2.6.9 이전 버전을 쓰거나 규칙을 골라 쓰려면 플러그인을 직접 나열합니다. 파일 범위 항목(`{ "path", "includes" }`)은 Biome 2.5.15 이상이 필요합니다.
+
 테스트 스멜 플러그인은 테스트 파일에 한정하고, **git push 훅**(예: [hk](https://github.com/jdx/hk))에서 강제하는 것을 권장합니다. CI가 아닙니다:
 
 ```json

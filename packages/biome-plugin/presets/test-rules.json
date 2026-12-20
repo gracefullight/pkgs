@@ -1,0 +1,85 @@
+{
+  "plugins": [
+    {
+      "path": "../rules/no-empty-test.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-assertion.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/tautological-expect.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/self-compare-expect.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/conditional-only-expect.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/empty-catch.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/expect-without-matcher.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/sleepy-test.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/standalone-expect.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/unawaited-async-expect.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noFocusedTests": "error",
+            "noSkippedTests": "error",
+            "noIdenticalTestTitle": "error",
+            "noDuplicateTestHooks": "error",
+            "noMisplacedAssertion": "error",
+            "noConditionalExpect": "error",
+            "useExpect": "error"
+          },
+          "style": {
+            "useTestHooksOnTop": "error",
+            "useTestHooksInOrder": "error"
+          },
+          "nursery": {
+            "noFloatingPromises": "error",
+            "noReturnInTest": "error",
+            "useExpectToHaveLength": "error",
+            "useExpectToContain": "error",
+            "useExpectToHaveBeenCalled": "error",
+            "useExpectToHaveBeenCalledTimes": "error",
+            "useValidTestTitle": "warn"
+          }
+        }
+      }
+    }
+  ]
+}
