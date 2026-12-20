@@ -343,6 +343,78 @@ it("loads", async () => {
 });
 ```
 
+## Opt-in policy rules
+
+These rules enforce a **project policy, not a general best practice**. Use them only in projects that have decided to control motion through explicit product settings (for example a `disableMotion` user preference) instead of the operating system's `prefers-reduced-motion` setting. They are not part of any preset; register them yourself.
+
+```json
+{
+  "plugins": [
+    "node_modules/@gracefullight/biome-plugin/rules/no-reduced-motion.grit",
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-reduced-motion-css.grit",
+      "includes": ["**/*.css"]
+    }
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
+}
+```
+
+Lowest Biome version: **2.5.5** for the snippet above. Biome 2.0–2.2 cannot compile the CSS rule (its CSS node names are unknown there); 2.3–2.4 run it only when registered as a plain string path, because the `{ "path", "includes" }` plugin form does nothing before 2.5.0; `@custom-media` is parsed only from 2.5.5. The JS rule needs only Biome 2 plugin support.
+
+### no-reduced-motion
+
+Reports OS reduced-motion gating in JavaScript, TypeScript and JSX (all errors):
+
+- string literals, JSX attribute strings and template literals containing `prefers-reduced-motion`, `motion-reduce:` or `motion-safe:` (case-insensitive), e.g. Tailwind classes or `matchMedia("(prefers-reduced-motion: reduce)")`;
+- `useReducedMotion(...)` calls;
+- the `reducedMotion` JSX prop (e.g. `<MotionConfig reducedMotion="user">`).
+
+```tsx
+// ❌ Error
+<div className="motion-reduce:animate-none motion-safe:animate-spin" />;
+window.matchMedia("(prefers-reduced-motion: reduce)");
+const reduce = useReducedMotion();
+<MotionConfig reducedMotion="user">{children}</MotionConfig>;
+
+// ✅ OK
+<div className={disableMotion ? "animate-none" : "animate-spin"} />;
+window.matchMedia("(min-width: 600px)");
+```
+
+### no-reduced-motion-css
+
+Reports the same gating in stylesheets (all errors). Scope it to `**/*.css`.
+
+Reported:
+
+- the `prefers-reduced-motion` media feature in any form (`(prefers-reduced-motion: reduce)`, `(prefers-reduced-motion: no-preference)` and bare `(prefers-reduced-motion)`) inside `@media`, including queries combined with `and`/`,` or negated with `not`;
+- the same feature inside `@custom-media` (Biome 2.5.5+), `@import ... (prefers-reduced-motion ...)` and CSS `if(media(prefers-reduced-motion ...))`;
+- Tailwind `@apply` with a `motion-reduce:` or `motion-safe:` candidate (also stacked, e.g. `hover:motion-safe:...`);
+- Tailwind `@variant motion-reduce` / `@variant motion-safe` blocks;
+- Tailwind `@custom-variant motion-reduce` / `@custom-variant motion-safe` redefinitions.
+
+The Tailwind forms need `css.parser.tailwindDirectives: true`. Without it Biome reports those at-rules as parse errors and the plugin cannot see them; the media-feature forms are reported either way.
+
+Not reported: unrelated media features (`min-width`, `prefers-color-scheme`, `prefers-reduced-transparency`), plain class selectors such as `.motion-reduce`, other Tailwind variants, and string values such as `content: "prefers-reduced-motion"`.
+
+```css
+/* ❌ Error */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media not (prefers-reduced-motion) { .spinner { animation: spin 1s; } }
+@custom-media --reduced (prefers-reduced-motion: reduce);
+.card { @apply motion-safe:animate-spin; }
+@variant motion-reduce { .card { animation: none; } }
+
+/* ✅ OK */
+@media (min-width: 600px) { .spinner { animation: spin 1s; } }
+[data-motion="off"] .spinner { animation: none; }
+```
+
 ## Limitations
 
 GritQL plugins can only perform pattern matching. This rule flags **all** relative imports and cannot dynamically check if a path alias exists in your `tsconfig.json`.

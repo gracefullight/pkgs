@@ -1,0 +1,28 @@
+// Opt-in policy rule: forbids gating motion on the OS prefers-reduced-motion
+// setting (Tailwind motion-reduce:/motion-safe:, matchMedia queries,
+// useReducedMotion(), the reducedMotion prop). Only for projects that control
+// motion through explicit product settings instead. Not part of any preset.
+// Ported from first-fluke/dahaejo (POL001).
+language js
+
+or {
+  JsStringLiteralExpression() as $s where {
+    $s <: r"(?is).*(?:prefers-reduced-motion|motion-reduce:|motion-safe:).*",
+    register_diagnostic(span=$s, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  JsxString() as $jsx where {
+    $jsx <: r"(?is).*(?:prefers-reduced-motion|motion-reduce:|motion-safe:).*",
+    register_diagnostic(span=$jsx, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  JsTemplateExpression() as $tpl where {
+    $tpl <: r"(?is).*(?:prefers-reduced-motion|motion-reduce:|motion-safe:).*",
+    register_diagnostic(span=$tpl, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  `useReducedMotion($...)` as $hook where {
+    register_diagnostic(span=$hook, message="useReducedMotion() is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  JsxAttribute() as $attr where {
+    $attr <: r"(?s)reducedMotion\b.*",
+    register_diagnostic(span=$attr, message="reducedMotion prop is forbidden; use explicit product motion settings instead.", severity="error")
+  }
+}

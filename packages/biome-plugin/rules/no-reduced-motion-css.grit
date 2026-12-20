@@ -1,0 +1,34 @@
+// Opt-in policy rule: forbids gating motion on the OS prefers-reduced-motion
+// setting in stylesheets. Only for projects that control motion through
+// explicit product settings instead. Not part of any preset.
+// Reports:
+// - the prefers-reduced-motion media feature (plain and boolean forms) in
+//   @media, @custom-media, @import media queries and CSS if(media(...)),
+//   including combined (and/or/comma) and negated (not) queries;
+// - Tailwind @apply with motion-reduce:/motion-safe: candidates, @variant
+//   motion-reduce/motion-safe blocks and @custom-variant redefinitions of those
+//   variants (requires css.parser.tailwindDirectives).
+language css
+
+or {
+  CssQueryFeaturePlain() as $feature where {
+    $feature <: r"(?is)\s*prefers-reduced-motion\b.*",
+    register_diagnostic(span=$feature, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  CssQueryFeatureBoolean() as $feature where {
+    $feature <: r"(?is)\s*prefers-reduced-motion\s*",
+    register_diagnostic(span=$feature, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  TwApplyAtRule() as $apply where {
+    $apply <: r"(?is).*(?:^|[\s:])motion-(?:reduce|safe):.*",
+    register_diagnostic(span=$apply, message="OS prefers-reduced-motion gating (motion-reduce:/motion-safe:/prefers-reduced-motion) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  TwVariantAtRule() as $variant where {
+    $variant <: r"(?is)\s*variant\s+motion-(?:reduce|safe)\b.*",
+    register_diagnostic(span=$variant, message="OS prefers-reduced-motion gating (@variant motion-reduce/motion-safe) is forbidden; use explicit product motion settings instead.", severity="error")
+  },
+  TwCustomVariantAtRule() as $variant where {
+    $variant <: r"(?is)\s*custom-variant\s+motion-(?:reduce|safe)\b.*",
+    register_diagnostic(span=$variant, message="Redefining the motion-reduce/motion-safe variant is forbidden; use explicit product motion settings instead.", severity="error")
+  }
+}
