@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.3...log-redaction@0.1.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* change the license to MITNC-1.0 ([6a0e7df](https://github.com/gracefullight/pkgs/commit/6a0e7df04d75ad115bf4cc2f008b00d906d3ccd5))
+
 ## [0.1.3](https://github.com/gracefullight/pkgs/compare/log-redaction@0.1.2...log-redaction@0.1.3) (2026-12-03)
 
 

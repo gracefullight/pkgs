@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.8](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.7...@gracefullight/biome-plugin@0.2.8) (2026-12-20)
+
+
+### Bug Fixes
+
+* change the license to MITNC-1.0 ([6a0e7df](https://github.com/gracefullight/pkgs/commit/6a0e7df04d75ad115bf4cc2f008b00d906d3ccd5))
+
 ## [0.2.7](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.6...@gracefullight/biome-plugin@0.2.7) (2026-12-14)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@gracefullight/biome-plugin",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Biome GritQL plugins for code quality",
   "type": "module",
   "files": [
