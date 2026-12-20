@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.9](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.8...@gracefullight/biome-plugin@0.2.9) (2026-12-20)
+
+
+### Features
+
+* **biome-plugin:** ship a test-rules preset ([a408528](https://github.com/gracefullight/pkgs/commit/a408528a30811fa71ee7c5947c8bf97c4636cbfe))
+
+
+### Bug Fixes
+
+* **biome-plugin:** stop garbling the no-assertion message ([2971e8a](https://github.com/gracefullight/pkgs/commit/2971e8aeae8056b66bd2cd10476cf4647ef2e143))
+
 ## [0.2.8](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.7...@gracefullight/biome-plugin@0.2.8) (2026-12-20)
 
 
