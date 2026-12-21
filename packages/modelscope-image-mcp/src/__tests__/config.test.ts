@@ -51,7 +51,7 @@ describe("resolveConfig", () => {
   });
 
   it("rejects unknown flags", () => {
-    expect(() => resolveConfig(["--unknown"], env, "/work")).toThrow();
+    expect(() => resolveConfig(["--unknown"], env, "/work")).toThrow(/Unknown option '--unknown'/);
   });
 });
 

@@ -243,28 +243,23 @@ describe("Luxon Adapter", () => {
       expect(localAdapter.getHour(seoulTime)).toBe(23);
     });
 
-    it("should maintain correct hour when timezone is specified", async () => {
+    // Test all 12 시진 (2-hour periods) boundaries
+    it.each([
+      { hour: 0, expected: 0 }, // 子時 (23:00-01:00)
+      { hour: 1, expected: 1 }, // 丑時 (01:00-03:00)
+      { hour: 5, expected: 5 }, // 寅時 boundary
+      { hour: 11, expected: 11 }, // 午時 boundary
+      { hour: 12, expected: 12 }, // 午時
+      { hour: 18, expected: 18 }, // 酉時
+      { hour: 22, expected: 22 }, // 亥時
+      { hour: 23, expected: 23 }, // 子時
+    ])("should maintain hour $hour when timezone is specified", async ({ hour, expected }) => {
       const localAdapter = await createLuxonAdapter();
-
-      // Test all 12 시진 (2-hour periods) boundaries
-      const hourTests = [
-        { hour: 0, expected: 0 }, // 子時 (23:00-01:00)
-        { hour: 1, expected: 1 }, // 丑時 (01:00-03:00)
-        { hour: 5, expected: 5 }, // 寅時 boundary
-        { hour: 11, expected: 11 }, // 午時 boundary
-        { hour: 12, expected: 12 }, // 午時
-        { hour: 18, expected: 18 }, // 酉時
-        { hour: 22, expected: 22 }, // 亥時
-        { hour: 23, expected: 23 }, // 子時
-      ];
-
-      for (const { hour, expected } of hourTests) {
-        const dt = DateTime.fromObject(
-          { year: 1990, month: 6, day: 15, hour, minute: 30 },
-          { zone: "Asia/Seoul" },
-        );
-        expect(localAdapter.getHour(dt)).toBe(expected);
-      }
+      const dt = DateTime.fromObject(
+        { year: 1990, month: 6, day: 15, hour, minute: 30 },
+        { zone: "Asia/Seoul" },
+      );
+      expect(localAdapter.getHour(dt)).toBe(expected);
     });
 
     it("should correctly handle hour across different timezones", async () => {

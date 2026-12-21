@@ -229,20 +229,18 @@ describe("date-fns Adapter", () => {
       expect(localAdapter.getHour(dt0)).toBe(0);
     });
 
-    it("should not shift hours when timezone metadata is set", async () => {
-      const localAdapter = await createDateFnsAdapter();
-
-      // Create date with specific local hour
-      const hours = [0, 1, 5, 11, 12, 18, 22, 23];
-
-      for (const hour of hours) {
+    // Create date with specific local hour
+    it.each([0, 1, 5, 11, 12, 18, 22, 23])(
+      "should not shift hour %i when timezone metadata is set",
+      async (hour) => {
+        const localAdapter = await createDateFnsAdapter();
         const dt = {
           date: new Date(1990, 5, 15, hour, 30),
           timeZone: "Asia/Seoul",
         };
         expect(localAdapter.getHour(dt)).toBe(hour);
-      }
-    });
+      },
+    );
 
     it("should maintain hour consistency across different timezones metadata", async () => {
       const localAdapter = await createDateFnsAdapter();

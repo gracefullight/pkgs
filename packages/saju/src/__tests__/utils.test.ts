@@ -104,10 +104,8 @@ describe("getPillarIndex", () => {
   });
 
   it("should be inverse of pillarFromIndex", () => {
-    for (let i = 0; i < 60; i++) {
-      const pillar = pillarFromIndex(i);
-      expect(getPillarIndex(pillar)).toBe(i);
-    }
+    const indexes = Array.from({ length: 60 }, (_, i) => i);
+    expect(indexes.map((i) => getPillarIndex(pillarFromIndex(i)))).toEqual(indexes);
   });
 });
 

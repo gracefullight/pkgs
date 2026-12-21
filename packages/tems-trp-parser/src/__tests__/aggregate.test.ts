@@ -177,15 +177,11 @@ describe("aggregateToRfCsv", () => {
 
 describe("FIELD_MAP consistency", () => {
   it("should have mapping for all output columns except timestamp", () => {
-    for (const col of OUTPUT_COLUMNS) {
-      if (col === "timestamp") continue;
-      expect(FIELD_MAP).toHaveProperty(col);
-    }
+    const mappedColumns = OUTPUT_COLUMNS.filter((col) => col !== "timestamp");
+    expect(Object.keys(FIELD_MAP)).toEqual(expect.arrayContaining(mappedColumns));
   });
 
   it("should have all mapped columns in output columns", () => {
-    for (const col of Object.keys(FIELD_MAP)) {
-      expect(OUTPUT_COLUMNS).toContain(col);
-    }
+    expect(OUTPUT_COLUMNS).toEqual(expect.arrayContaining(Object.keys(FIELD_MAP)));
   });
 });

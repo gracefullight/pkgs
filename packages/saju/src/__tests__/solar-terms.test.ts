@@ -12,10 +12,8 @@ describe("solar-terms", async () => {
     });
 
     it("should have terms at 15-degree intervals", () => {
-      for (let i = 0; i < SOLAR_TERMS.length; i++) {
-        const expectedLon = (285 + i * 15) % 360;
-        expect(SOLAR_TERMS[i].longitude).toBe(expectedLon);
-      }
+      const expectedLongitudes = SOLAR_TERMS.map((_, i) => (285 + i * 15) % 360);
+      expect(SOLAR_TERMS.map((term) => term.longitude)).toEqual(expectedLongitudes);
     });
 
     it("should start with 소한 at 285°", () => {
@@ -130,6 +128,7 @@ describe("solar-terms", async () => {
     it("should have dates in chronological order within months", () => {
       const terms = getSolarTermsForYear(2024, { adapter, timezone: "Asia/Seoul" });
 
+      expect(terms).toHaveLength(24);
       for (const term of terms) {
         expect(term.date.year).toBe(2024);
         expect(term.date.month).toBeGreaterThanOrEqual(1);

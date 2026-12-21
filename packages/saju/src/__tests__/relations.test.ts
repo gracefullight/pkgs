@@ -71,7 +71,7 @@ describe("relations", () => {
     it("finds branch clashes in four pillars", () => {
       const result = analyzeRelations("甲子", "庚午", "丙寅", "壬申");
 
-      expect(result.clashes.length).toBe(2);
+      expect(result.clashes).toHaveLength(2);
     });
 
     it("finds 삼합 (triple combination)", () => {
@@ -108,7 +108,7 @@ describe("relations", () => {
     it("aggregates all relations", () => {
       const result = analyzeRelations("甲子", "庚午", "丙寅", "壬申");
 
-      expect(result.all.length).toBe(
+      expect(result.all).toHaveLength(
         result.combinations.length +
           result.stemClashes.length +
           result.clashes.length +

@@ -37,12 +37,8 @@ describe("sinsals", () => {
     it("should not have duplicate matches", () => {
       const result = analyzeSinsals("甲子", "丙寅", "戊辰", "庚午");
 
-      const seen = new Set<string>();
-      for (const match of result.matches) {
-        const key = `${match.sinsal.key}-${match.position}`;
-        expect(seen.has(key)).toBe(false);
-        seen.add(key);
-      }
+      const keys = result.matches.map((match) => `${match.sinsal.key}-${match.position}`);
+      expect(new Set(keys).size).toBe(keys.length);
     });
 
     it("should detect sky noble (천을귀인)", () => {
@@ -227,11 +223,10 @@ describe("sinsals", () => {
         expect(result.summary.suspendedNeedle).toContain("day");
       });
 
-      it("should detect 귀문관살 (ghostGate) on month pillar", () => {
-        // 일지 卯 → 귀문 子 (해당 없음), 년지 酉 → 귀문 午 (해당 없음)
-        // 실제로 귀문관살은 사이트와 계산 방식이 다를 수 있음
-        // 이 테스트는 사이트 결과와 일치하지 않을 수 있어 skip
-      });
+      // 일지 卯 → 귀문 子 (해당 없음), 년지 酉 → 귀문 午 (해당 없음)
+      // 실제로 귀문관살은 사이트와 계산 방식이 다를 수 있음
+      // 이 테스트는 사이트 결과와 일치하지 않을 수 있어 todo로 남김
+      it.todo("should detect 귀문관살 (ghostGate) on month pillar");
 
       it("should detect 역마살 (skyHorse) on hour pillar", () => {
         // 일지 卯 → 亥卯未 그룹 → 역마는 巳, 시지가 巳이므로 hour position
@@ -393,10 +388,9 @@ describe("sinsals", () => {
         expect(result.summary.skyHorse).toContain("day");
       });
 
-      it("should detect 천문성 (heavenlyGate) on year pillar", () => {
-        // 월지 卯 → 천문 亥... 확인 필요
-        // 실제 HEAVENLY_GATE_MAP[卯] = 亥, 戌은 없으므로 다른 로직일 수 있음
-      });
+      // 월지 卯 → 천문 亥... 확인 필요
+      // 실제 HEAVENLY_GATE_MAP[卯] = 亥, 戌은 없으므로 다른 로직일 수 있음
+      it.todo("should detect 천문성 (heavenlyGate) on year pillar");
     });
 
     describe("case 8: 己卯 癸酉 丙戌 甲午", () => {
@@ -512,14 +506,12 @@ describe("sinsals", () => {
   });
 
   describe("SINSAL_INFO", () => {
-    it("should have info for all sinsals", () => {
-      for (const sinsal of SINSALS) {
-        expect(SINSAL_INFO[sinsal]).toBeDefined();
-        expect(SINSAL_INFO[sinsal].korean).toBeDefined();
-        expect(SINSAL_INFO[sinsal].hanja).toBeDefined();
-        expect(SINSAL_INFO[sinsal].meaning).toBeDefined();
-        expect(["auspicious", "inauspicious", "neutral"]).toContain(SINSAL_INFO[sinsal].type);
-      }
+    it.each(SINSALS)("should have info for %s", (sinsal) => {
+      expect(SINSAL_INFO[sinsal]).toBeDefined();
+      expect(SINSAL_INFO[sinsal].korean).toBeDefined();
+      expect(SINSAL_INFO[sinsal].hanja).toBeDefined();
+      expect(SINSAL_INFO[sinsal].meaning).toBeDefined();
+      expect(["auspicious", "inauspicious", "neutral"]).toContain(SINSAL_INFO[sinsal].type);
     });
 
     it("should have correct korean names", () => {
