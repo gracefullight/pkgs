@@ -36,6 +36,9 @@ bun add -D @gracefullight/biome-plugin
 
 - 테스트 스멜 플러그인 10개(`no-empty-test`, `no-assertion`, `tautological-expect`, `self-compare-expect`, `conditional-only-expect`, `empty-catch`, `expect-without-matcher`, `sleepy-test`, `standalone-expect`, `unawaited-async-expect`)를 등록하고, 각각 `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**`에만 적용합니다.
 - 같은 파일에 대해 `overrides` 블록으로 Biome 내장 테스트 규칙을 켭니다: `suspicious`의 `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`, `style`의 `useTestHooksOnTop`, `useTestHooksInOrder`, `nursery`의 `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes`(모두 `error`), `useValidTestTitle`(`warn`).
+- 불안정 테스트·Vitest 플러그인 `no-test-retries`, `vitest-mock-at-module-scope`를 같은 범위로 등록하고, 같은 파일에 Biome의 Playwright 규칙을 켭니다: `suspicious`의 `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`, `nursery`의 `noPlaywrightUnsafeReferences`, `correctness`의 `noPlaywrightMissingAwait`(모두 `error`). Playwright 규칙은 Playwright 호출(`page.*`, locator, web-first `expect`)만 보므로 Vitest와 Testing Library 코드에는 영향이 없습니다. 예외가 하나 있습니다. Vitest 브라우저 모드에서 `await` 없이 쓴 `expect(page.getByText(...)).toBeVisible()`도 `noPlaywrightMissingAwait`가 보고합니다. 이 경우 `await expect.element(...)`로 쓰세요.
+
+나머지 Playwright 규칙은 켜지 않았습니다. `usePlaywrightValidDescribeCallback`은 Vitest가 지원하는 `describe("...", async () => {})`도 보고하고, `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods`, `noPlaywrightUselessAwait`는 스타일 취향에 가까운 규칙입니다. 필요하면 직접 `overrides`에서 켜세요.
 
 `no-focused-tests`는 넣지 않았습니다. 내장 `noFocusedTests`가 `.only`, `fit`, `fdescribe`를 이미 잡고 자동 수정도 제공하기 때문입니다. `no-relative-imports`도 넣지 않았습니다. 테스트 규칙이 아니고 프로젝트의 경로 별칭에 따라 달라지기 때문입니다. 필요하면 직접 `plugins`에 추가하세요.
 
@@ -111,6 +114,14 @@ Biome 2.6.9 이전 버전을 쓰거나 규칙을 골라 쓰려면 플러그인�
     },
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/unawaited-async-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-test-retries.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/vitest-mock-at-module-scope.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
@@ -225,6 +236,45 @@ export * from "@/all";
 ### unawaited-async-expect
 
 `await`, `return`, 변수 저장(가짜 타이머 패턴에서 나중에 `await`하기 위한 저장) 없이 호출된 `expect(...).resolves.*` / `expect(...).rejects.*` 비동기 단언을 탐지합니다.
+
+## 불안정 테스트·Vitest 규칙
+
+두 규칙 모두 테스트 규칙 프리셋에 들어 있고 error로 보고합니다. 테스트 스멜 플러그인처럼 테스트 파일에 한정해서 적용하세요.
+
+### no-test-retries
+
+테스트 파일 안에 적은 재시도 설정을 보고합니다(SonarJS S5973, `stable-tests`). 대상은 `it` / `test` / `describe` / `suite`의 Vitest `{ retry: n }` 옵션(`.only`, `.skip`, `.concurrent`, `.sequential`, `.each`, `.for`, `.skipIf`, `.runIf`와 예전 세 번째 인자 형태 포함), Playwright `test.describe.configure({ retries: n })`, `jest.retryTimes(n)`입니다. 두 번째 시도에서 통과한 테스트에도 경쟁 조건은 그대로 남아 있습니다. `retry: 0` / `retries: 0`, `testInfo.retry` 읽기, `vitest.config.*` / `playwright.config.*`의 재시도 설정은 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+it("loads", { retry: 3 }, async () => { expect(await load()).toBe(4); });
+test.describe.configure({ retries: 2 });
+
+// ✅ OK
+it("loads", async () => { expect(await load()).toBe(4); });
+test.describe.configure({ mode: "serial" });
+```
+
+### vitest-mock-at-module-scope
+
+최상위 문장이 아닌 곳의 `vi.mock()` / `vitest.mock()`을 보고합니다(SonarJS S9169). `describe`, `it`, 훅, 함수, 분기, 반복문 안에 있거나 식으로 쓴 경우(`await vi.mock(...)`)가 대상입니다. Vitest는 `vi.mock()`을 모든 import 위로 끌어올리므로, 안쪽에 쓴 호출도 모든 테스트보다 먼저 한 번만 실행되고 테스트별 mock이나 런타임 값을 쓸 수 없습니다. 쓴 자리에서 실행되어야 하는 mock은 `vi.doMock()`을 쓰세요. `vi.doMock()`, `vi.hoisted()`, 다른 객체의 `.mock()` 호출은 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+beforeEach(() => { vi.mock("./api"); });
+
+// ✅ OK
+vi.mock("./api");
+beforeEach(() => { vi.doMock("./api", () => ({ load: vi.fn() })); });
+```
+
+### Biome 내장 규칙으로 대신하는 SonarJS 규칙
+
+프리셋은 플러그인을 따로 만들지 않고 다음 내장 규칙을 켭니다:
+
+- S8959(`no-debug-commands-in-ui-tests`): `noPlaywrightPagePause`가 `page.pause()`를 보고합니다. `debugger` 문은 Biome 권장 규칙 `noDebugger`가 보고합니다.
+- S8783(`no-forced-browser-interaction`): `noPlaywrightForceOption`이 `click`, `check`, `fill`, `hover` 같은 Playwright 동작의 `{ force: true }`를 보고합니다.
+- S2925(`no-fixed-wait-in-tests`): `noPlaywrightWaitForTimeout`이 `page.waitForTimeout(n)`을 보고합니다. `setTimeout` 대기는 `sleepy-test`가 이미 warning으로 보고합니다.
 
 ## 선택형 정책 규칙
 

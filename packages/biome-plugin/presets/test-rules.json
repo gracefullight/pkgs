@@ -49,6 +49,16 @@
       "path": "../rules/unawaited-async-expect.grit",
       "resolutionKind": "config",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-test-retries.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/vitest-mock-at-module-scope.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ],
   "overrides": [
@@ -63,7 +73,12 @@
             "noDuplicateTestHooks": "error",
             "noMisplacedAssertion": "error",
             "noConditionalExpect": "error",
-            "useExpect": "error"
+            "useExpect": "error",
+            "noPlaywrightPagePause": "error",
+            "noPlaywrightForceOption": "error",
+            "noPlaywrightWaitForTimeout": "error",
+            "noPlaywrightNetworkidle": "error",
+            "noPlaywrightWaitForNavigation": "error"
           },
           "style": {
             "useTestHooksOnTop": "error",
@@ -76,7 +91,11 @@
             "useExpectToContain": "error",
             "useExpectToHaveBeenCalled": "error",
             "useExpectToHaveBeenCalledTimes": "error",
-            "useValidTestTitle": "warn"
+            "useValidTestTitle": "warn",
+            "noPlaywrightUnsafeReferences": "error"
+          },
+          "correctness": {
+            "noPlaywrightMissingAwait": "error"
           }
         }
       }

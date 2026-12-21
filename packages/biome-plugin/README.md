@@ -36,6 +36,9 @@ The preset:
 
 - registers ten test-smell plugins (`no-empty-test`, `no-assertion`, `tautological-expect`, `self-compare-expect`, `conditional-only-expect`, `empty-catch`, `expect-without-matcher`, `sleepy-test`, `standalone-expect`, `unawaited-async-expect`), each scoped to `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**`;
 - turns on Biome's built-in test rules for the same files in an `overrides` block: `suspicious` `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`; `style` `useTestHooksOnTop`, `useTestHooksInOrder`; `nursery` `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes` (all `error`) and `useValidTestTitle` (`warn`).
+- registers the flaky-test and Vitest plugins `no-test-retries` and `vitest-mock-at-module-scope` with the same scope, and turns on Biome's Playwright rules for the same files: `suspicious` `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`; `nursery` `noPlaywrightUnsafeReferences`; `correctness` `noPlaywrightMissingAwait` (all `error`). The Playwright rules only look at Playwright calls (`page.*`, locators, web-first `expect`), so Vitest and Testing Library code is not affected. One exception: in Vitest browser mode, `noPlaywrightMissingAwait` also reports `expect(page.getByText(...)).toBeVisible()` without `await`; write `await expect.element(...)` there.
+
+The other Playwright rules stay off: `usePlaywrightValidDescribeCallback` also reports Vitest's `describe("...", async () => {})`, which Vitest supports, and `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods` and `noPlaywrightUselessAwait` are style preferences. Turn them on in your own `overrides` if you want them.
 
 It leaves out `no-focused-tests`, because the built-in `noFocusedTests` already reports `.only`, `fit` and `fdescribe` (with an autofix), and `no-relative-imports`, which is not a test rule and depends on your path aliases. Add either one to your own `plugins` if you want it.
 
@@ -111,6 +114,14 @@ Test-smell plugins should be scoped to test files, and are meant to be enforced 
     },
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/unawaited-async-expect.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-test-retries.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/vitest-mock-at-module-scope.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
@@ -342,6 +353,45 @@ it("loads", async () => {
   await expect(load()).resolves.toBe(4);
 });
 ```
+
+## Flaky-test and Vitest rules
+
+Both are in the test rules preset and report as errors. Scope them to test files like the test-smell plugins.
+
+### no-test-retries
+
+Reports retries written in a test file (SonarJS S5973, `stable-tests`): Vitest `{ retry: n }` options on `it` / `test` / `describe` / `suite` (with `.only`, `.skip`, `.concurrent`, `.sequential`, `.each`, `.for`, `.skipIf`, `.runIf` and the old third-argument form), Playwright `test.describe.configure({ retries: n })`, and `jest.retryTimes(n)`. A test that passes on the second try still has the race. `retry: 0` / `retries: 0`, reading `testInfo.retry`, and retries in `vitest.config.*` / `playwright.config.*` are not reported.
+
+```typescript
+// ❌ Error
+it("loads", { retry: 3 }, async () => { expect(await load()).toBe(4); });
+test.describe.configure({ retries: 2 });
+
+// ✅ OK
+it("loads", async () => { expect(await load()).toBe(4); });
+test.describe.configure({ mode: "serial" });
+```
+
+### vitest-mock-at-module-scope
+
+Reports `vi.mock()` / `vitest.mock()` anywhere but as a top-level statement: inside `describe`, `it`, a hook, a function, a branch or a loop, or used as an expression (`await vi.mock(...)`) (SonarJS S9169). Vitest hoists `vi.mock()` above every import, so a nested call still runs once before all tests and cannot mock per test or use runtime values. Use `vi.doMock()` for a mock that must run where it is written; `vi.doMock()`, `vi.hoisted()` and other `.mock()` calls are not reported.
+
+```typescript
+// ❌ Error
+beforeEach(() => { vi.mock("./api"); });
+
+// ✅ OK
+vi.mock("./api");
+beforeEach(() => { vi.doMock("./api", () => ({ load: vi.fn() })); });
+```
+
+### SonarJS rules covered by Biome built-ins
+
+The preset turns these on instead of shipping a plugin:
+
+- S8959 (`no-debug-commands-in-ui-tests`): `noPlaywrightPagePause` reports `page.pause()`. A `debugger` statement is reported by Biome's recommended `noDebugger`.
+- S8783 (`no-forced-browser-interaction`): `noPlaywrightForceOption` reports `{ force: true }` on Playwright actions such as `click`, `check`, `fill` and `hover`.
+- S2925 (`no-fixed-wait-in-tests`): `noPlaywrightWaitForTimeout` reports `page.waitForTimeout(n)`. `sleepy-test` already warns on `setTimeout` waits.
 
 ## Opt-in policy rules
 
