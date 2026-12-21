@@ -1,0 +1,18 @@
+// Test smell: a parameterized test or suite over an empty dataset declares
+// no cases, so its body never runs and nothing reports it. `it.each([])`,
+// `test.for([])`, `describe.each([])`.
+// Sonar S8998 (no-empty-parameterized-test-dataset).
+language js
+
+JsCallExpression(callee=JsCallExpression(callee=$each, arguments=JsCallArguments(args=[
+  $dataset
+]))) as $call where {
+  $each <: r"(?:it|test|describe|suite|bench)(?:\.(?:concurrent|sequential|only|skip|fails|shuffle|todo))*\.(?:each|for)",
+  or {
+    $dataset <: `[]`,
+    $dataset <: `[] as const`,
+    $dataset <: `[] satisfies $_`,
+    $dataset <: `[] as $_`
+  },
+  register_diagnostic(span=$dataset, message="Test smell: this parameterized test has an empty dataset, so its body never runs. Add cases or remove it.", severity="error")
+}

@@ -1,0 +1,17 @@
+// Test smell: a test file that declares no test case. The runner fails it
+// with "No test suite found", or it sits in the suite doing nothing (an
+// empty describe, commented-out tests, helpers under a *.test.* name). Add a
+// test or rename the file so the test glob skips it.
+// A test case is any call whose callee starts with it/test/specify/bench
+// (with modifiers such as `.each`, `.for`, `.skip`, `.todo`, `test.describe`)
+// or ends in `test`/`Test`, which covers `test.extend()` fixtures like
+// `authedTest`.
+// Sonar S2187 (no-empty-test-file).
+language js
+
+file(body=$body) where {
+  not $body <: contains JsCallExpression(callee=$callee) where {
+    $callee <: r"(?s)(?:[\w$]*(?:[tT]est|It)|it|xit|fit|specify|bench)\b.*"
+  },
+  register_diagnostic(span=$body, message="Test smell: this test file declares no test case. Add a test or rename the file so the test glob skips it.", severity="error")
+}

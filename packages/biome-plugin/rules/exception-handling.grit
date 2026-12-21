@@ -1,0 +1,92 @@
+// Test smell: the test handles an exception itself with try/catch instead
+// of asserting on it, so it can pass whether or not the code throws.
+// Reports, inside it()/test():
+// - a non-empty catch that neither asserts, rethrows nor keeps the error for
+//   a later assertion (`errors.push(e)`, `caught = e`); logging it does not
+//   count (an empty catch is empty-catch's job);
+// - a catch that asserts while its try block can finish without throwing and
+//   nothing fails the test: no assertion, throw, expect.unreachable(),
+//   expect.fail() or assert.fail() in the try block and no expect.assertions(n)
+//   / expect.hasAssertions() in the test. When every expect() of the test is
+//   in the catch, conditional-only-expect reports it instead.
+// Use expect(fn).toThrow() or await expect(promise).rejects.toThrow().
+// SNUTS.js / TestSmellDetector ExceptionHandling; Sonar S5958.
+language js
+
+pattern assertion_call() {
+  or {
+    `expect($...)`,
+    `expect.$_($...)`,
+    `expectTypeOf($...)`,
+    `assert($...)`,
+    `assert.$_($...)`,
+    `fail($...)`,
+    JsCallExpression(callee=r"(?:.*\.)?(?:assert|expect|verify)(?:[A-Z_]\w*)?")
+  }
+}
+
+pattern test_callback($statements) {
+  JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$_, $fn, ...])) where {
+    $callee <: or {
+      `it`,
+      `test`,
+      `it.concurrent`,
+      `test.concurrent`,
+      `it.only`,
+      `test.only`,
+      JsCallExpression(callee=or {
+        `it.each`,
+        `test.each`,
+        `it.for`,
+        `test.for`
+      })
+    },
+    $fn <: or {
+      JsArrowFunctionExpression(body=JsFunctionBody(statements=$statements)),
+      JsFunctionExpression(body=JsFunctionBody(statements=$statements))
+    }
+  }
+}
+
+or {
+  JsCatchClause(declaration=$declaration, body=JsBlockStatement(statements=[
+    $_, ...
+  ]) as $body) as $catch where {
+    $catch <: within test_callback($_),
+    not $body <: contains assertion_call(),
+    not $body <: contains JsThrowStatement(),
+    or {
+      $declaration <: .,
+      and {
+        $declaration <: JsCatchDeclaration(binding=$binding),
+        not $body <: contains JsIdentifierExpression() as $ref where {
+          $ref <: $binding,
+          not $ref <: within `console.$_($...)`
+        }
+      }
+    },
+    register_diagnostic(span=$catch, message="Test smell: this catch handles the error without asserting on it, so the test passes whether or not the code throws. Use expect(fn).toThrow() or await expect(promise).rejects.toThrow().", severity="error")
+  },
+  or {
+    JsTryStatement(body=$try_body, catch_clause=JsCatchClause(body=$catch_body)),
+    JsTryFinallyStatement(body=$try_body, catch_clause=JsCatchClause(body=$catch_body))
+  } as $try where {
+    $try <: within test_callback($statements),
+    $catch_body <: contains assertion_call(),
+    not $try_body <: contains assertion_call(),
+    not $try_body <: contains JsThrowStatement(),
+    not $statements <: contains or {
+      `expect.assertions($_)`,
+      `expect.hasAssertions()`
+    },
+    $statements <: some or {
+      JsExpressionStatement(expression=contains `expect($_)`),
+      JsReturnStatement(argument=contains `expect($_)`),
+      JsVariableStatement(declaration=contains `expect($_)`),
+      JsTryStatement(body=contains `expect($_)`),
+      JsTryFinallyStatement(body=contains `expect($_)`),
+      JsBlockStatement(statements=contains `expect($_)`)
+    },
+    register_diagnostic(span=$try_body, message="Test smell: if this try block does not throw, the test passes without checking the error. Use expect(fn).toThrow() / await expect(promise).rejects.toThrow(), or add expect.assertions(n).", severity="error")
+  }
+}

@@ -39,6 +39,7 @@ bun add -D @gracefullight/biome-plugin
 - 불안정 테스트·Vitest 플러그인 `no-test-retries`, `vitest-mock-at-module-scope`를 같은 범위로 등록하고, 같은 파일에 Biome의 Playwright 규칙을 켭니다: `suspicious`의 `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`, `nursery`의 `noPlaywrightUnsafeReferences`, `correctness`의 `noPlaywrightMissingAwait`(모두 `error`). Playwright 규칙은 Playwright 호출(`page.*`, locator, web-first `expect`)만 보므로 Vitest와 Testing Library 코드에는 영향이 없습니다. 예외가 하나 있습니다. Vitest 브라우저 모드에서 `await` 없이 쓴 `expect(page.getByText(...)).toBeVisible()`도 `noPlaywrightMissingAwait`가 보고합니다. 이 경우 `await expect.element(...)`로 쓰세요.
 - `sensitive-equality` 플러그인(`warn`)을 같은 범위로 등록합니다.
 - `no-console-in-test` 플러그인(`error`)을 같은 범위로 등록합니다.
+- 단언·테스트 구조·파라미터화 테스트 플러그인 `synchronous-exception-assertions`, `test-check-exception`(`warn`), `exception-handling`, `inverted-assertion-arguments`, `composite-assertions`, `prefer-specific-assertions`, `no-empty-parameterized-test-dataset`, `no-duplicate-parameterized-test-case`, `explicit-test-skip`을 같은 범위로 등록하고, `no-empty-test-file`은 `**/*.test.*`, `**/*.spec.*`에만 등록합니다(`tests/`, `e2e/`, `__tests__/` 아래의 setup 파일, fixture, 헬퍼에는 원래 테스트 케이스가 없기 때문입니다). 같은 파일에 `nursery`의 `useExpectEqualityMatcher`(`error`)를 켭니다.
 
 나머지 Playwright 규칙은 켜지 않았습니다. `usePlaywrightValidDescribeCallback`은 Vitest가 지원하는 `describe("...", async () => {})`도 보고하고, `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods`, `noPlaywrightUselessAwait`는 스타일 취향에 가까운 규칙입니다. 필요하면 직접 `overrides`에서 켜세요.
 
@@ -135,6 +136,46 @@ Biome 2.6.9 이전 버전을 쓰거나 규칙을 골라 쓰려면 플러그인�
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/no-console-in-test.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/synchronous-exception-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/test-check-exception.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/exception-handling.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/inverted-assertion-arguments.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/composite-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/prefer-specific-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-parameterized-test-dataset.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-duplicate-parameterized-test-case.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/explicit-test-skip.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-test-file.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*"]
     }
   ]
 }
@@ -223,7 +264,7 @@ export * from "@/all";
 
 ### self-compare-expect
 
-`expect(x).toBe(x)`처럼 값과 자기 자신을 비교하는 단언을 탐지합니다(`toEqual`, `toStrictEqual`, `toMatchObject` 포함). `expect(f(a)).toEqual(f(a))` 같은 두 번의 호출은 결정론 검사이므로 허용됩니다.
+`expect(x).toBe(x)`처럼 값과 자기 자신을 비교하는 단언을 탐지합니다(`toEqual`, `toStrictEqual`, `toMatchObject` 포함). `assert.equal(x, x)`(`strictEqual`, `deepEqual`, `deepStrictEqual` 포함)도 보고합니다(SonarJS S5863). `expect(f(a)).toEqual(f(a))` 같은 두 번의 호출은 결정론 검사이므로 허용됩니다.
 
 ### conditional-only-expect
 
@@ -235,7 +276,17 @@ export * from "@/all";
 
 ### expect-without-matcher
 
-`expect(x);`나 호출되지 않은 matcher 프로퍼티(`expect(x).toBeTruthy;`)처럼 아무것도 단언하지 않는 구문을 탐지합니다.
+`expect(x);`나 호출되지 않은 matcher 프로퍼티(`expect(x).toBeTruthy;`)처럼 아무것도 단언하지 않는 구문을 탐지합니다. 수식어에서 끝나거나 그 뒤의 matcher를 호출하지 않은 체인(`expect(x).not;`, `await expect(p).rejects;`, `expect(x).not.toBe;`)과 단독 `expect.soft(x);` / `expect.poll(fn);`도 보고합니다(SonarJS S2970). `expect.extend()`, `expect.hasAssertions()` 같은 `expect.*` 유틸리티와 나중에 await하려고 변수에 담은 비동기 expect는 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+expect(calc()).not;
+expect.poll(() => status());
+
+// ✅ OK
+expect(calc()).not.toBe(0);
+await expect.poll(() => status()).toBe("ready");
+```
 
 ### sleepy-test
 
@@ -321,6 +372,179 @@ beforeEach(() => { vi.doMock("./api", () => ({ load: vi.fn() })); });
 - S8959(`no-debug-commands-in-ui-tests`): `noPlaywrightPagePause`가 `page.pause()`를 보고합니다. `debugger` 문은 Biome 권장 규칙 `noDebugger`가 보고합니다.
 - S8783(`no-forced-browser-interaction`): `noPlaywrightForceOption`이 `click`, `check`, `fill`, `hover` 같은 Playwright 동작의 `{ force: true }`를 보고합니다.
 - S2925(`no-fixed-wait-in-tests`): `noPlaywrightWaitForTimeout`이 `page.waitForTimeout(n)`을 보고합니다. `setTimeout` 대기는 `sleepy-test`가 이미 warning으로 보고합니다.
+
+## 단언·테스트 구조·파라미터화 테스트 규칙
+
+모두 테스트 규칙 프리셋에 들어 있고 error로 보고합니다. `test-check-exception`만 warning입니다. 각 규칙은 SonarQube(SonarJS) 규칙이나 SNUTS.js / TestSmellDetectorJs 스멜 하나에 대응하며, 일반적인 Vitest, Testing Library, Playwright 코드에서는 보고하지 않도록 범위를 좁혔습니다. 하나씩 등록하면 Biome 2.5.15 이상에서 동작합니다.
+
+### synchronous-exception-assertions
+
+`.rejects` 없이 `toThrow()` / `toThrowError()`(`.not`과 snapshot 변형 포함)에 `async` 함수를 넘긴 경우를 보고합니다(SonarJS S9072). `toThrow()`는 동기 throw만 봅니다. async 콜백은 throw 대신 거부된 promise를 돌려주므로, 코드가 거부해도 단언은 실패하고 `.not.toThrow()`는 무슨 일이 있어도 통과합니다.
+
+```typescript
+// ❌ Error
+expect(async () => { await load(); }).toThrow("boom");
+
+// ✅ OK
+await expect(load()).rejects.toThrow("boom");
+```
+
+### test-check-exception
+
+인자가 없거나 기본 `Error` 클래스만 넘긴 `toThrow()` / `toThrowError()`에 warning을 보고합니다(`severity="warn"`, `.rejects` 뒤 포함, SonarJS S5958). 테스트 코드의 오타로 생긴 `TypeError`까지 포함해 어떤 오류에도 통과합니다. `.not.toThrow()`와 snapshot matcher는 보고하지 않습니다.
+
+```typescript
+// ⚠️ Warning
+expect(() => parse("x")).toThrow();
+
+// ✅ OK
+expect(() => parse("x")).toThrow(ParseError);
+expect(() => parse("x")).toThrow(/unexpected token/);
+```
+
+### exception-handling
+
+테스트가 `try` / `catch`로 예외를 직접 처리하는 경우를 보고합니다(ExceptionHandling, SNUTS.js / TestSmellDetectorJs, SonarJS S5958):
+
+- `it` / `test` 안에서 단언도, 다시 throw도 하지 않고, 나중에 단언하려고 오류를 담아 두지도(`errors.push(e)`, `caught = e`) 않는 비어 있지 않은 `catch`. 로그만 남기는 것은 처리로 치지 않습니다.
+- `catch`에서는 단언하지만 `try` 블록이 throw 없이 끝나도 테스트를 실패시키는 것이 없는 경우. `try` 블록에 단언, `throw`, `expect.unreachable()`, `expect.fail()`, `assert.fail()`이 없고 테스트에 `expect.assertions(n)` / `expect.hasAssertions()`도 없으면 보고합니다.
+
+빈 `catch`는 `empty-catch`가, `expect()`가 모두 `catch` 안에만 있는 테스트는 `conditional-only-expect`가 보고합니다. 훅과 헬퍼 함수는 검사하지 않습니다.
+
+```typescript
+// ❌ Error
+it("rejects bad input", () => {
+  try { parse("x"); } catch (err) { expect(err).toBeInstanceOf(ParseError); }
+  expect(log).toHaveLength(1);
+});
+
+// ✅ OK
+it("rejects bad input", () => {
+  expect(() => parse("x")).toThrow(ParseError);
+  expect(log).toHaveLength(1);
+});
+```
+
+### inverted-assertion-arguments
+
+실제값 자리에 리터럴이, 기대값 자리에 계산된 값이 있는 단언을 보고합니다. `expect(literal).toBe|toEqual|toStrictEqual|toBeCloseTo(value)`(`.not` 포함)와 `assert.equal|strictEqual|deepEqual|...(literal, value)`가 대상입니다(SonarJS S3415). 이렇게 쓰면 실패 메시지가 기대값과 실제값을 거꾸로 보여 줍니다. 양쪽 모두 리터럴이면 `tautological-expect`가 보고하고, 비대칭 matcher(`expect.any(String)`)와 치환이 있는 템플릿 리터럴은 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+expect(4).toBe(calc());
+
+// ✅ OK
+expect(calc()).toBe(4);
+```
+
+### composite-assertions
+
+불리언 단언 하나에 조건 여러 개를 묶은 경우를 보고합니다. `a && b`를 참으로, `a || b`를 거짓으로 단언하는 형태이며 `toBe(true|false)`, `toBeTruthy()`, `toBeFalsy()`, 각각의 `.not` 형태, `assert()`, `assert.ok()`, `assert.isTrue()` / `assert.isFalse()`, `assert.notOk()`, 부정형 `!(a || b)` / `!(a && b)`가 대상입니다(SonarJS S9073). 실패해도 "expected false to be true"만 나옵니다. 앞 피연산자가 뒤 피연산자가 쓰는 값을 확인하는 가드 체인(`x != null && x.id === 1`, `Array.isArray(v) && v.length > 0`, `isUser(v) && v.active`, `user && user.name`)은 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+expect(user.active && user.admin).toBe(true);
+
+// ✅ OK
+expect(user.active).toBe(true);
+expect(user.admin).toBe(true);
+```
+
+### prefer-specific-assertions
+
+전용 matcher가 있는데 범용 matcher를 쓴 경우를 보고합니다(SonarJS S5906, SNUTS.js SubOptimalAssert). 프리셋의 내장 규칙(`useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes`, `useExpectEqualityMatcher`)이 다루지 않는 형태만 보므로 같은 코드를 두 번 보고하지 않습니다:
+
+- `null`, `undefined`, `NaN`을 넘긴 `toBe` / `toEqual` / `toStrictEqual` → `toBeNull()`, `toBeUndefined()` / `toBeDefined()`, `toBeNaN()`
+- 불리언으로 단언한 `x instanceof Y` → `toBeInstanceOf(Y)`
+- 불리언으로 단언한 `!x`(`expect(!x).toBe(true)`, `expect(!arr.includes(v)).toBeTruthy()`) → `x` 자체를 단언. `!(a || b)`, `!(a && b)`는 `composite-assertions`가 다룹니다.
+- `toBeTruthy()` / `toBeFalsy()`로 단언한 `a === b` / `a !== b`, `arr.includes(x)` → `toBe()` / `toContain()`. `toBe(true|false)` / `toEqual(true|false)` 형태는 `useExpectEqualityMatcher`와 `useExpectToContain`이 이미 보고합니다.
+- `@playwright/test`를 import한 파일에서 locator 상태를 한 번 읽어 단언한 경우(`expect(await locator.isVisible()).toBe(true)`, `isHidden`, `isEnabled`, `isDisabled`, `isChecked`, `isEditable` 포함) → 재시도하는 web-first 단언(`await expect(locator).toBeVisible()` 등)
+
+느슨한 비교(`a == b`), `a > b` 같은 비교(날짜와 문자열은 숫자가 아님), `Set.has()`는 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+expect(value).toBe(null);
+expect(err instanceof TypeError).toBe(true);
+expect(a === b).toBeTruthy();
+
+// ✅ OK
+expect(value).toBeNull();
+expect(err).toBeInstanceOf(TypeError);
+expect(a).toBe(b);
+```
+
+### no-empty-parameterized-test-dataset
+
+`it.each([])`, `test.each([])`, `describe.each([])`, `suite.each([])`와 Vitest `.for([])` 형태를 보고합니다. 수식어(`.concurrent`, `.skip` 등)와 `[] as const`도 포함합니다(SonarJS S8998). 데이터셋이 비어 있으면 케이스가 없으므로 본문이 한 번도 실행되지 않고 아무것도 보고되지 않습니다.
+
+```typescript
+// ❌ Error
+it.each([])("parses %s", (input) => { expect(parse(input)).toBeDefined(); });
+
+// ✅ OK
+it.each(["a", "b"])("parses %s", (input) => { expect(parse(input)).toBeDefined(); });
+```
+
+### no-duplicate-parameterized-test-case
+
+`each` / `for` 배열 데이터셋에 같은 행이 두 번 들어 있으면 보고합니다(SonarJS S9078). 중복 행은 같은 케이스를 다시 돌리고, 원래 넣으려던 케이스는 빠집니다. 함수를 호출하거나 객체를 생성하는 행(`[makeUser(), makeUser()]`)은 보고하지 않습니다. 진단 위치는 데이터셋 전체입니다.
+
+```typescript
+// ❌ Error
+test.each([[1, 2, 3], [2, 2, 4], [1, 2, 3]])("adds %i + %i", (a, b, sum) => { expect(a + b).toBe(sum); });
+
+// ✅ OK
+test.each([[1, 2, 3], [2, 2, 4]])("adds %i + %i", (a, b, sum) => { expect(a + b).toBe(sum); });
+```
+
+### explicit-test-skip
+
+첫 문장이 `if (condition) return;`이고 그 뒤에 코드가 더 있는 테스트를 보고합니다(SonarJS S8968). 테스트가 실행되지 않았는데 통과로 보고됩니다. 건너뛴다는 사실이 보고에 남도록 skip을 쓰세요. 값을 돌려주는 `return`, `else`가 있는 `if`, 본문 중간의 return, 훅은 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+it("queries the database", async () => { if (!process.env.DB) return; expect(await query()).toBe(1); });
+
+// ✅ OK
+it.skipIf(!process.env.DB)("queries the database", async () => { expect(await query()).toBe(1); });
+test("pays", async ({ page, browserName }) => { test.skip(browserName === "webkit", "flaky on webkit"); /* ... */ });
+```
+
+### no-empty-test-file
+
+테스트 케이스가 없는 테스트 파일을 보고합니다(SonarJS S2187). 빈 파일, 빈 `describe`, 주석 처리한 테스트, `*.test.*` 이름을 단 헬퍼가 대상입니다. callee가 `it`, `test`, `specify`, `bench`로 시작하거나(`.each`, `.for`, `.skip`, `.todo`, `test.describe`, tagged `test.each` 같은 수식어 포함) `test` / `Test` / `It`으로 끝나는(`authedTest` 같은 `test.extend()` fixture, `it as myIt`) 호출을 테스트 케이스로 봅니다. 프리셋은 `**/*.test.*`, `**/*.spec.*`에만 적용합니다. 공유 헬퍼(`runAdapterSuite(adapter)`)가 테스트를 등록하는 파일에는 억제 주석을 다세요:
+
+```typescript
+// biome-ignore-all lint/plugin/no-empty-test-file: the tests come from runAdapterSuite
+runAdapterSuite(new MemoryAdapter());
+```
+
+```typescript
+// ❌ Error (math.test.ts)
+describe("math", () => {
+  // it("adds", () => { expect(add(1, 2)).toBe(3); });
+});
+
+// ✅ OK
+describe("math", () => {
+  it("adds", () => { expect(add(1, 2)).toBe(3); });
+});
+```
+
+### 다른 규칙으로 대신하거나 넣지 않은 SonarJS 규칙
+
+- S5914(`no-trivial-assertions`): 상수 실제값은 `tautological-expect`가 보고합니다. `toBe`로 새로 만든 객체와 비교하는 경우(`expect(x).toBe([])`)는 실행하면 실패하므로 규칙을 추가하지 않았습니다.
+- S5863(`no-same-argument-assert`): `self-compare-expect`가 보고하며, 이제 `assert.*`도 봅니다.
+- S2970(`no-incomplete-assertions`): `expect-without-matcher`가 보고하며, 이제 수식어 체인, `expect.soft()`, `expect.poll()`도 봅니다.
+- S8781(`no-empty-test-title`): 프리셋의 Biome `useValidTestTitle`(`warn`)이 `describe`, `it`, `test`, Playwright `test` / `test.describe`의 빈 제목과 공백뿐인 제목을 이미 보고합니다.
+- S8782(`hooks-before-test-cases`): 프리셋의 Biome `useTestHooksOnTop`이 첫 테스트 뒤의 모든 훅을 보고합니다. Sonar보다 엄격합니다(Sonar는 끝에 둔 after 훅을 허용).
+- S1607(`no-skipped-tests`): 프리셋의 Biome `noSkippedTests`가 모든 skip을 보고합니다. Sonar는 이유를 적은 skip을 허용하지만 Biome은 허용하지 않으므로 더 추가할 것이 없습니다.
+- S8780(`async-test-assertions`): `.resolves` / `.rejects`는 `unawaited-async-expect`가, Playwright 비동기 matcher와 `expect.poll()`은 프리셋의 `noPlaywrightMissingAwait`가 보고합니다.
+- S8785(async `describe` 콜백): 추가하지 않았습니다. Vitest는 async suite 콜백을 await하므로 `await` 뒤에 등록한 테스트도 실행됩니다. Playwright는 Biome `usePlaywrightValidDescribeCallback`이 다루지만 Vitest의 async `describe`도 보고하므로 프리셋에서 켜지 않았습니다.
+- S8960(`no-mixed-completion-style`), S6079(`no-code-after-done`): 추가하지 않았습니다. Vitest는 `done` 콜백을 쓰면 `done() callback is deprecated` 오류를 던지므로 조용히 통과할 수 없고, Biome `noDoneCallback`은 Vitest 테스트 컨텍스트(`test("x", (ctx) => ...)`)를 done 콜백으로 보고합니다.
+- S5976(`parameterized-tests`, 비슷한 테스트 합치기): 추가하지 않았습니다. 테스트 본문 전체의 유사도를 비교해야 하는데, GritQL 패턴으로는 오탐 없이 표현할 수 없습니다.
+- S5845(`no-incompatible-assertion-types`): 추가하지 않았습니다. TypeScript 타입 정보가 필요한데 GritQL 플러그인에는 없습니다.
 
 ## 선택형 정책 규칙
 

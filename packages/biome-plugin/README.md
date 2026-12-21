@@ -39,6 +39,7 @@ The preset:
 - registers the flaky-test and Vitest plugins `no-test-retries` and `vitest-mock-at-module-scope` with the same scope, and turns on Biome's Playwright rules for the same files: `suspicious` `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`; `nursery` `noPlaywrightUnsafeReferences`; `correctness` `noPlaywrightMissingAwait` (all `error`). The Playwright rules only look at Playwright calls (`page.*`, locators, web-first `expect`), so Vitest and Testing Library code is not affected. One exception: in Vitest browser mode, `noPlaywrightMissingAwait` also reports `expect(page.getByText(...)).toBeVisible()` without `await`; write `await expect.element(...)` there.
 - registers the `sensitive-equality` plugin (`warn`) with the same scope.
 - registers the `no-console-in-test` plugin (`error`) with the same scope.
+- registers the assertion, structure and parameterized-test plugins `synchronous-exception-assertions`, `test-check-exception` (`warn`), `exception-handling`, `inverted-assertion-arguments`, `composite-assertions`, `prefer-specific-assertions`, `no-empty-parameterized-test-dataset`, `no-duplicate-parameterized-test-case` and `explicit-test-skip` with the same scope, and `no-empty-test-file` for `**/*.test.*` and `**/*.spec.*` only (setup files, fixtures and helpers under `tests/`, `e2e/` or `__tests__/` have no test case on purpose); turns on `nursery` `useExpectEqualityMatcher` (`error`) for the same files.
 
 The other Playwright rules stay off: `usePlaywrightValidDescribeCallback` also reports Vitest's `describe("...", async () => {})`, which Vitest supports, and `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods` and `noPlaywrightUselessAwait` are style preferences. Turn them on in your own `overrides` if you want them.
 
@@ -135,6 +136,46 @@ Test-smell plugins should be scoped to test files, and are meant to be enforced 
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/no-console-in-test.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/synchronous-exception-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/test-check-exception.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/exception-handling.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/inverted-assertion-arguments.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/composite-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/prefer-specific-assertions.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-parameterized-test-dataset.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-duplicate-parameterized-test-case.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/explicit-test-skip.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-empty-test-file.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*"]
     }
   ]
 }
@@ -256,12 +297,12 @@ expect("a").toBe("a");
 
 // ✅ OK
 expect(result).toBe(true);
-expect(4).toBe(calc());
+expect(calc()).toBe(4);
 ```
 
 ### self-compare-expect
 
-Flags `expect(x).toBe(x)` (also `toEqual`, `toStrictEqual`, `toMatchObject`) — a value compared with itself always passes. Two separate calls like `expect(f(a)).toEqual(f(a))` are a determinism check and stay allowed.
+Flags `expect(x).toBe(x)` (also `toEqual`, `toStrictEqual`, `toMatchObject`) and `assert.equal(x, x)` (also `strictEqual`, `deepEqual`, `deepStrictEqual`) — a value compared with itself always passes (SonarJS S5863). Two separate calls like `expect(f(a)).toEqual(f(a))` are a determinism check and stay allowed.
 
 ```typescript
 // ❌ Error
@@ -309,12 +350,14 @@ expect(() => risky()).toThrow();
 
 ### expect-without-matcher
 
-Flags `expect(x);` and uncalled matcher properties (`expect(x).toBeTruthy;`) that never assert anything.
+Flags `expect(x);` and uncalled matcher properties (`expect(x).toBeTruthy;`) that never assert anything. Also flags chains that stop at a modifier or leave the matcher uncalled after it (`expect(x).not;`, `await expect(p).rejects;`, `expect(x).not.toBe;`) and a bare `expect.soft(x);` / `expect.poll(fn);` (SonarJS S2970). `expect.extend()`, `expect.hasAssertions()` and other `expect.*` utilities, and an async expect stored in a variable to await later, are not reported.
 
 ```typescript
 // ❌ Error
 expect(calc());
 expect(calc()).toBeTruthy;
+expect(calc()).not;
+expect.poll(() => status());
 
 // ✅ OK
 expect(calc()).toBeTruthy();
@@ -438,6 +481,179 @@ The preset turns these on instead of shipping a plugin:
 - S8959 (`no-debug-commands-in-ui-tests`): `noPlaywrightPagePause` reports `page.pause()`. A `debugger` statement is reported by Biome's recommended `noDebugger`.
 - S8783 (`no-forced-browser-interaction`): `noPlaywrightForceOption` reports `{ force: true }` on Playwright actions such as `click`, `check`, `fill` and `hover`.
 - S2925 (`no-fixed-wait-in-tests`): `noPlaywrightWaitForTimeout` reports `page.waitForTimeout(n)`. `sleepy-test` already warns on `setTimeout` waits.
+
+## Assertion, structure and parameterized-test rules
+
+All are in the test rules preset and report as errors except `test-check-exception`, which reports as a warning. Each one maps a SonarQube (SonarJS) rule or a SNUTS.js / TestSmellDetectorJs smell and is written to stay quiet on ordinary Vitest, Testing Library and Playwright code. They work on Biome 2.5.15 and later when registered one by one.
+
+### synchronous-exception-assertions
+
+Reports an `async` function passed to `toThrow()` / `toThrowError()` (also `.not` and the snapshot variants) without `.rejects` (SonarJS S9072). `toThrow()` only sees synchronous throws; an async callback returns a rejected promise instead, so the assertion fails although the code rejects, and `.not.toThrow()` passes whatever happens.
+
+```typescript
+// ❌ Error
+expect(async () => { await load(); }).toThrow("boom");
+
+// ✅ OK
+await expect(load()).rejects.toThrow("boom");
+```
+
+### test-check-exception
+
+Warns (`severity="warn"`) on `toThrow()` / `toThrowError()` with no argument or with the base `Error` class, also after `.rejects` (SonarJS S5958). It passes for any error, including a `TypeError` from a typo in the test. `.not.toThrow()` and the snapshot matchers are not reported.
+
+```typescript
+// ⚠️ Warning
+expect(() => parse("x")).toThrow();
+
+// ✅ OK
+expect(() => parse("x")).toThrow(ParseError);
+expect(() => parse("x")).toThrow(/unexpected token/);
+```
+
+### exception-handling
+
+Reports a test that handles an exception itself with `try` / `catch` (ExceptionHandling, SNUTS.js / TestSmellDetectorJs; SonarJS S5958):
+
+- a non-empty `catch` inside `it` / `test` that neither asserts, rethrows nor keeps the error for a later assertion (`errors.push(e)`, `caught = e`); only logging it does not count;
+- a `catch` that asserts while its `try` block can finish without throwing and nothing fails the test: no assertion, `throw`, `expect.unreachable()`, `expect.fail()` or `assert.fail()` in the `try` block and no `expect.assertions(n)` / `expect.hasAssertions()` in the test.
+
+An empty `catch` is left to `empty-catch`, and a test whose only `expect()` calls are in the `catch` is left to `conditional-only-expect`. Hooks and helper functions are not checked.
+
+```typescript
+// ❌ Error
+it("rejects bad input", () => {
+  try { parse("x"); } catch (err) { expect(err).toBeInstanceOf(ParseError); }
+  expect(log).toHaveLength(1);
+});
+
+// ✅ OK
+it("rejects bad input", () => {
+  expect(() => parse("x")).toThrow(ParseError);
+  expect(log).toHaveLength(1);
+});
+```
+
+### inverted-assertion-arguments
+
+Reports a literal in the actual position with a computed value in the expected position: `expect(literal).toBe|toEqual|toStrictEqual|toBeCloseTo(value)` (also `.not`) and `assert.equal|strictEqual|deepEqual|...(literal, value)` (SonarJS S3415). The failure message then reports expected and actual the wrong way round. Two literals are `tautological-expect`'s case; asymmetric matchers (`expect.any(String)`) and template literals with substitutions are not reported.
+
+```typescript
+// ❌ Error
+expect(4).toBe(calc());
+
+// ✅ OK
+expect(calc()).toBe(4);
+```
+
+### composite-assertions
+
+Reports several conditions checked in one boolean assertion: `a && b` asserted true or `a || b` asserted false, through `toBe(true|false)`, `toBeTruthy()`, `toBeFalsy()`, their `.not` forms, `assert()`, `assert.ok()`, `assert.isTrue()` / `assert.isFalse()` and `assert.notOk()`, and the negated `!(a || b)` / `!(a && b)` forms (SonarJS S9073). A failure only says "expected false to be true". Guard chains, where the first operand checks a value the next operand uses (`x != null && x.id === 1`, `Array.isArray(v) && v.length > 0`, `isUser(v) && v.active`, `user && user.name`), are not reported.
+
+```typescript
+// ❌ Error
+expect(user.active && user.admin).toBe(true);
+
+// ✅ OK
+expect(user.active).toBe(true);
+expect(user.admin).toBe(true);
+```
+
+### prefer-specific-assertions
+
+Reports a generic matcher where a dedicated one exists (SonarJS S5906, SNUTS.js SubOptimalAssert). It covers only what the preset's built-ins (`useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes`, `useExpectEqualityMatcher`) leave out, so no form is reported twice:
+
+- `toBe` / `toEqual` / `toStrictEqual` with `null`, `undefined` or `NaN` → `toBeNull()`, `toBeUndefined()` / `toBeDefined()`, `toBeNaN()`;
+- `x instanceof Y` asserted as a boolean → `toBeInstanceOf(Y)`;
+- `!x` asserted as a boolean (`expect(!x).toBe(true)`, `expect(!arr.includes(v)).toBeTruthy()`) → assert on `x` itself; `!(a || b)` and `!(a && b)` are `composite-assertions`' case;
+- `a === b` / `a !== b` and `arr.includes(x)` with `toBeTruthy()` / `toBeFalsy()` → `toBe()` / `toContain()`; the `toBe(true|false)` / `toEqual(true|false)` forms are already reported by `useExpectEqualityMatcher` and `useExpectToContain`;
+- in files that import `@playwright/test`, a one-off locator state read (`expect(await locator.isVisible()).toBe(true)`, also `isHidden`, `isEnabled`, `isDisabled`, `isChecked`, `isEditable`) → a retrying web-first assertion such as `await expect(locator).toBeVisible()`.
+
+Loose equality (`a == b`), comparisons such as `a > b` (dates and strings are not numbers) and `Set.has()` are not reported.
+
+```typescript
+// ❌ Error
+expect(value).toBe(null);
+expect(err instanceof TypeError).toBe(true);
+expect(a === b).toBeTruthy();
+
+// ✅ OK
+expect(value).toBeNull();
+expect(err).toBeInstanceOf(TypeError);
+expect(a).toBe(b);
+```
+
+### no-empty-parameterized-test-dataset
+
+Reports `it.each([])`, `test.each([])`, `describe.each([])`, `suite.each([])` and the Vitest `.for([])` forms, with modifiers (`.concurrent`, `.skip`, ...) and `[] as const` (SonarJS S8998). An empty dataset declares no case, so the body never runs and nothing reports it.
+
+```typescript
+// ❌ Error
+it.each([])("parses %s", (input) => { expect(parse(input)).toBeDefined(); });
+
+// ✅ OK
+it.each(["a", "b"])("parses %s", (input) => { expect(parse(input)).toBeDefined(); });
+```
+
+### no-duplicate-parameterized-test-case
+
+Reports an `each` / `for` array dataset that lists the same row twice (SonarJS S9078). The duplicate runs the same case again and the case that was meant is missing. Rows that call a function or construct an object (`[makeUser(), makeUser()]`) are not reported. The diagnostic points at the dataset.
+
+```typescript
+// ❌ Error
+test.each([[1, 2, 3], [2, 2, 4], [1, 2, 3]])("adds %i + %i", (a, b, sum) => { expect(a + b).toBe(sum); });
+
+// ✅ OK
+test.each([[1, 2, 3], [2, 2, 4]])("adds %i + %i", (a, b, sum) => { expect(a + b).toBe(sum); });
+```
+
+### explicit-test-skip
+
+Reports a test whose first statement is `if (condition) return;` with more code after it (SonarJS S8968). The test is reported as passed although it never ran. Skip it so the report says so. `return` with a value, `if` with `else`, a return later in the body and hooks are not reported.
+
+```typescript
+// ❌ Error
+it("queries the database", async () => { if (!process.env.DB) return; expect(await query()).toBe(1); });
+
+// ✅ OK
+it.skipIf(!process.env.DB)("queries the database", async () => { expect(await query()).toBe(1); });
+test("pays", async ({ page, browserName }) => { test.skip(browserName === "webkit", "flaky on webkit"); /* ... */ });
+```
+
+### no-empty-test-file
+
+Reports a test file with no test case (SonarJS S2187): an empty file, an empty `describe`, commented-out tests or helpers under a `*.test.*` name. A test case is any call whose callee starts with `it`, `test`, `specify` or `bench` (with modifiers such as `.each`, `.for`, `.skip`, `.todo`, `test.describe`, tagged `test.each`), or ends in `test` / `Test` / `It` (`test.extend()` fixtures such as `authedTest`, `it as myIt`). The preset scopes it to `**/*.test.*` and `**/*.spec.*` only. A file whose tests come from a shared helper (`runAdapterSuite(adapter)`) needs a suppression comment:
+
+```typescript
+// biome-ignore-all lint/plugin/no-empty-test-file: the tests come from runAdapterSuite
+runAdapterSuite(new MemoryAdapter());
+```
+
+```typescript
+// ❌ Error (math.test.ts)
+describe("math", () => {
+  // it("adds", () => { expect(add(1, 2)).toBe(3); });
+});
+
+// ✅ OK
+describe("math", () => {
+  it("adds", () => { expect(add(1, 2)).toBe(3); });
+});
+```
+
+### SonarJS rules covered elsewhere or left out
+
+- S5914 (`no-trivial-assertions`): `tautological-expect` reports constant actual values. Fresh objects compared with `toBe` (`expect(x).toBe([])`) fail at run time, so no rule is added.
+- S5863 (`no-same-argument-assert`): `self-compare-expect`, now also for `assert.*`.
+- S2970 (`no-incomplete-assertions`): `expect-without-matcher`, now also for modifier chains, `expect.soft()` and `expect.poll()`.
+- S8781 (`no-empty-test-title`): Biome's `useValidTestTitle` (in the preset, `warn`) already reports empty and whitespace-only titles for `describe`, `it`, `test` and Playwright `test` / `test.describe`.
+- S8782 (`hooks-before-test-cases`): Biome's `useTestHooksOnTop` (in the preset) reports every hook after the first test, which is stricter than Sonar (Sonar allows after-hooks at the end).
+- S1607 (`no-skipped-tests`): Biome's `noSkippedTests` (in the preset) reports every skip. Sonar allows a skip with a reason; Biome does not, so nothing is left to add.
+- S8780 (`async-test-assertions`): `unawaited-async-expect` reports `.resolves` / `.rejects`, and the preset's `noPlaywrightMissingAwait` reports Playwright async matchers and `expect.poll()`.
+- S8785 (async `describe` callbacks): not added. Vitest awaits an async suite callback, so tests registered after `await` still run; Biome's `usePlaywrightValidDescribeCallback` covers Playwright but also reports Vitest's async `describe`, so the preset leaves it off.
+- S8960 (`no-mixed-completion-style`) and S6079 (`no-code-after-done`): not added. Vitest throws `done() callback is deprecated` for any `done` callback, so these cannot pass silently, and Biome's `noDoneCallback` reports the Vitest test context (`test("x", (ctx) => ...)`) as a done callback.
+- S5976 (`parameterized-tests`, merge similar tests): not added. It needs a similarity comparison between whole test bodies, which a GritQL pattern cannot express without false positives.
+- S5845 (`no-incompatible-assertion-types`): not added. It needs TypeScript type information, which GritQL plugins do not have.
 
 ## Opt-in policy rules
 

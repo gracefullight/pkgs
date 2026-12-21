@@ -1,0 +1,75 @@
+// Test smell: several conditions packed into one boolean assertion. When
+// `expect(a > 0 && b > 0).toBe(true)` fails, the report only says "expected
+// false to be true", not which condition broke. Assert each condition on its
+// own. Guard chains, where the first operand checks a value the next operand
+// uses (`x != null && x.id === 1`, `Array.isArray(v) && v.length > 0`,
+// `isUser(v) && v.active`), stay allowed.
+// Sonar S9073 (composite-assertions).
+language js
+
+pattern guard_of($subject) {
+  or {
+    `$subject != null`,
+    `$subject !== null`,
+    `$subject != undefined`,
+    `$subject !== undefined`,
+    `typeof $subject === $_`,
+    `typeof $subject !== $_`,
+    `typeof $subject == $_`,
+    `$subject instanceof $_`,
+    `$_ in $subject`,
+    `Array.isArray($subject)`,
+    `$predicate($subject)` where { $predicate <: r"is[A-Z_][\w$]*" },
+    $subject where {
+      or {
+        $subject <: JsIdentifierExpression(),
+        $subject <: JsStaticMemberExpression(),
+        $subject <: JsComputedMemberExpression()
+      }
+    }
+  }
+}
+
+pattern guarded_conjunction() {
+  or {
+    `$first && $second && $_` where { $first <: guard_of($subject), $second <: contains $subject },
+    `$first && $second` where { $first <: guard_of($subject), $second <: contains $subject }
+  }
+}
+
+or {
+  or {
+    `expect($actual).toBe(true)`,
+    `expect($actual).toBeTruthy()`,
+    `expect($actual).not.toBe(false)`,
+    `expect($actual).not.toBeFalsy()`,
+    `assert($actual)`,
+    `assert($actual, $_)`,
+    `assert.ok($actual)`,
+    `assert.ok($actual, $_)`,
+    `assert.isTrue($actual)`,
+    `assert.isTrue($actual, $_)`
+  } as $call where {
+    or {
+      and { $actual <: `$_ && $_`, not $actual <: guarded_conjunction() },
+      $actual <: `!($_ || $_)`
+    },
+    register_diagnostic(span=$actual, message="Test smell: this assertion checks several conditions at once, so a failure does not say which one broke. Split it into one assertion per condition.", severity="error")
+  },
+  or {
+    `expect($actual).toBe(false)`,
+    `expect($actual).toBeFalsy()`,
+    `expect($actual).not.toBe(true)`,
+    `expect($actual).not.toBeTruthy()`,
+    `assert.notOk($actual)`,
+    `assert.notOk($actual, $_)`,
+    `assert.isFalse($actual)`,
+    `assert.isFalse($actual, $_)`
+  } as $call where {
+    or {
+      $actual <: `$_ || $_`,
+      and { $actual <: `!($inner)`, $inner <: `$_ && $_`, not $inner <: guarded_conjunction() }
+    },
+    register_diagnostic(span=$actual, message="Test smell: this assertion checks several conditions at once, so a failure does not say which one broke. Split it into one assertion per condition.", severity="error")
+  }
+}

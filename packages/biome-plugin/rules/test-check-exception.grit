@@ -1,0 +1,20 @@
+// Report-only smell: `toThrow()` with no argument (or with the base `Error`
+// class) passes for any exception, including a TypeError from a typo in the
+// test itself. Name what should be thrown: a message, a RegExp, an Error
+// subclass or an asymmetric matcher.
+// Sonar S5958 (test-check-exception). A try/catch whose only assertions sit
+// in the catch is reported by conditional-only-expect.
+language js
+
+or {
+  `expect($actual).$matcher($...)`,
+  `expect($actual).rejects.$matcher($...)`
+} as $call where {
+  $matcher <: or {
+    `toThrow`,
+    `toThrowError`
+  },
+  $call <: JsCallExpression(arguments=JsCallArguments(args=$args)),
+  or { $args <: [], $args <: [`Error`] },
+  register_diagnostic(span=$call, message="Test smell: this exception assertion passes for any error. Check the message, the error class or its fields.", severity="warn")
+}

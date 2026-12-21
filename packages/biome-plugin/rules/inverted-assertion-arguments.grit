@@ -1,0 +1,54 @@
+// Test smell: expected and actual are swapped. `expect()` takes the value
+// under test and the matcher takes the expected value; with a literal inside
+// `expect(...)` the failure message reports them the wrong way round
+// ("expected <result> to be 4"). Also covers chai/node `assert.equal(actual,
+// expected)` and friends. Two literals are tautological-expect's job.
+// Sonar S3415 (inverted-assertion-arguments).
+language js
+
+or {
+  `expect($actual).$matcher($expected)`,
+  `expect($actual).not.$matcher($expected)`,
+  `assert.$matcher($actual, $expected)`,
+  `assert.$matcher($actual, $expected, $_)`
+} as $call where {
+  $matcher <: or {
+    `toBe`,
+    `toEqual`,
+    `toStrictEqual`,
+    `toBeCloseTo`,
+    `equal`,
+    `notEqual`,
+    `strictEqual`,
+    `notStrictEqual`,
+    `deepEqual`,
+    `notDeepEqual`,
+    `deepStrictEqual`,
+    `notDeepStrictEqual`,
+    `closeTo`,
+    `approximately`
+  },
+  or {
+    $actual <: JsStringLiteralExpression(),
+    $actual <: JsNumberLiteralExpression(),
+    $actual <: JsBigintLiteralExpression(),
+    $actual <: JsBooleanLiteralExpression(),
+    $actual <: JsNullLiteralExpression(),
+    $actual <: `undefined`,
+    $actual <: r"-\s*[0-9][0-9_.eExXa-fA-FnoObB]*",
+    and { $actual <: JsTemplateExpression(), not $actual <: r"(?s).*\$\{.*" }
+  },
+  not or {
+    $expected <: JsStringLiteralExpression(),
+    $expected <: JsNumberLiteralExpression(),
+    $expected <: JsBigintLiteralExpression(),
+    $expected <: JsBooleanLiteralExpression(),
+    $expected <: JsNullLiteralExpression(),
+    $expected <: `undefined`,
+    $expected <: r"-\s*[0-9][0-9_.eExXa-fA-FnoObB]*",
+    and { $expected <: JsTemplateExpression(), not $expected <: r"(?s).*\$\{.*" }
+  },
+  not $expected <: `expect.$_($...)`,
+  not $expected <: `expect.not.$_($...)`,
+  register_diagnostic(span=$call, message="Test smell: the literal is in the actual position. Put the value under test first: expect(actual).toBe(expected), assert.equal(actual, expected).", severity="error")
+}
