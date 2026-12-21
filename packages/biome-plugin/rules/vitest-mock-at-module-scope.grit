@@ -1,0 +1,31 @@
+// Vitest hoists vi.mock() to the top of the file, so a call written inside
+// describe(), it(), a hook, a function or a branch still runs once before
+// every import and test: it cannot mock per test or depend on runtime values.
+// Write it as a top-level statement, or use vi.doMock() for a mock that must
+// run where it is written. vi.doMock(), vi.hoisted() and other vi.* calls are
+// not reported.
+// SonarJS S9169 (vitest-mock-at-module-scope).
+language js
+
+or {
+  `vi.mock($...)`,
+  `vitest.mock($...)`
+} as $call where {
+  or {
+    not $call <: within JsExpressionStatement(expression=$call),
+    $call <: within or {
+      JsFunctionBody(),
+      JsBlockStatement(),
+      JsIfStatement(),
+      JsForStatement(),
+      JsForOfStatement(),
+      JsForInStatement(),
+      JsWhileStatement(),
+      JsDoWhileStatement(),
+      JsSwitchStatement(),
+      JsLabeledStatement(),
+      JsStaticInitializationBlockClassMember()
+    }
+  },
+  register_diagnostic(span=$call, message="vi.mock() is hoisted to the top of the file, so inside a test, hook, function or branch it cannot mock per test. Move it to module top level, or use vi.doMock().", severity="error")
+}

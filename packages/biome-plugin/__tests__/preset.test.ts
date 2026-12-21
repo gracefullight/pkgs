@@ -43,7 +43,23 @@ const PRESET_RULES = [
   "sleepy-test",
   "standalone-expect",
   "unawaited-async-expect",
+  "no-test-retries",
+  "vitest-mock-at-module-scope",
 ];
+
+// Playwright built-ins turned on for SonarJS S8959 (page.pause), S8783 (force: true),
+// S2925 (waitForTimeout) and as plain bug-catchers.
+const PLAYWRIGHT_BUILTINS: Record<string, string[]> = {
+  suspicious: [
+    "noPlaywrightPagePause",
+    "noPlaywrightForceOption",
+    "noPlaywrightWaitForTimeout",
+    "noPlaywrightNetworkidle",
+    "noPlaywrightWaitForNavigation",
+  ],
+  nursery: ["noPlaywrightUnsafeReferences"],
+  correctness: ["noPlaywrightMissingAwait"],
+};
 
 interface PluginEntry {
   path: string;
@@ -72,6 +88,27 @@ describe("math", () => {
 });
 `;
 
+const PLAYWRIGHT_SPEC = `import { expect, test } from "@playwright/test";
+
+test.describe.configure({ retries: 2 });
+test("pays", async ({ page }) => {
+  await page.pause();
+  await page.getByRole("button", { name: "Pay" }).click({ force: true });
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Paid")).toBeVisible();
+});
+`;
+
+const VITEST_STABILITY_TEST = `import { describe, expect, it, vi } from "vitest";
+
+describe("api", () => {
+  it("mocks inside a test", { retry: 3 }, () => {
+    vi.mock("./api");
+    expect(load()).toBe(4);
+  });
+});
+`;
+
 beforeAll(() => {
   tempDir = mkdtempSync(join(tmpdir(), "biome-plugin-preset-"));
 
@@ -88,8 +125,11 @@ beforeAll(() => {
   );
 
   mkdirSync(join(tempDir, "src"), { recursive: true });
+  mkdirSync(join(tempDir, "e2e"), { recursive: true });
   writeFileSync(join(tempDir, "src/math.test.ts"), SMELLY_TEST);
   writeFileSync(join(tempDir, "src/not-a-test.ts"), 'it("empty", () => {});\n');
+  writeFileSync(join(tempDir, "e2e/checkout.spec.ts"), PLAYWRIGHT_SPEC);
+  writeFileSync(join(tempDir, "src/mocks.test.ts"), VITEST_STABILITY_TEST);
 
   // Nested workspace package with its own config and no node_modules of its own.
   mkdirSync(join(tempDir, "packages/web/tests"), { recursive: true });
@@ -135,6 +175,20 @@ describe("presets/test-rules.json", () => {
     expect(preset.overrides[0]?.includes).toEqual(TEST_INCLUDES);
   });
 
+  it("turns on the Playwright built-ins as errors", () => {
+    const rules = preset.overrides[0]?.linter.rules ?? {};
+    for (const [group, names] of Object.entries(PLAYWRIGHT_BUILTINS)) {
+      for (const name of names) {
+        expect(rules[group]?.[name]).toBe("error");
+      }
+    }
+  });
+
+  it("leaves out usePlaywrightValidDescribeCallback, which flags Vitest async describe", () => {
+    const rules = preset.overrides[0]?.linter.rules ?? {};
+    expect(rules.correctness?.usePlaywrightValidDescribeCallback).toBeUndefined();
+  });
+
   it("is published and exported from package.json", () => {
     const pkg = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8")) as {
       files: string[];
@@ -155,6 +209,20 @@ describe.skipIf(!presetSupported)(`presets/test-rules.json with Biome ${biomeVer
     expect(output).toContain("Test smell: this expect() checks a literal");
     expect(output).toContain("lint/suspicious/noFocusedTests");
     expect(output).toContain("lint/suspicious/useExpect");
+  });
+
+  it("reports Playwright debug, forced and fixed-wait calls, and Playwright retries", () => {
+    const output = runBiomeLint(tempDir, "e2e/checkout.spec.ts");
+    expect(output).toContain("lint/suspicious/noPlaywrightPagePause");
+    expect(output).toContain("lint/suspicious/noPlaywrightForceOption");
+    expect(output).toContain("lint/suspicious/noPlaywrightWaitForTimeout");
+    expect(output).toContain("Flaky-test crutch: retrying a test");
+  });
+
+  it("reports Vitest retries and vi.mock() outside module scope", () => {
+    const output = runBiomeLint(tempDir, "src/mocks.test.ts");
+    expect(output).toContain("Flaky-test crutch: retrying a test");
+    expect(output).toContain("vi.mock() is hoisted to the top of the file");
   });
 
   it("leaves files outside the test globs alone", () => {

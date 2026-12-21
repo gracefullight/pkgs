@@ -1,0 +1,36 @@
+// Flaky-test crutch: retrying a test in the test file hides the flakiness
+// instead of fixing it, and a test that passes on the second try still
+// shipped a race. Make the test stable, or quarantine it and track the fix.
+// Reports Vitest `{ retry: n }` test/suite options, Playwright
+// `test.describe.configure({ retries: n })` and Jest `jest.retryTimes(n)`.
+// `retry: 0` / `retries: 0` (turning a global retry off) stays allowed, and so
+// does reading the attempt number (`testInfo.retry`).
+// SonarJS S5973 (stable-tests).
+language js
+
+or {
+  JsCallExpression(callee=$callee, arguments=JsCallArguments(args=some JsObjectExpression(members=some or {
+    JsPropertyObjectMember(name=JsLiteralMemberName() as $key, value=$value) where {
+      $key <: r"retry",
+      not $value <: `0`
+    },
+    JsShorthandPropertyObjectMember(name=$key) where { $key <: r"retry" }
+  } as $member))) where {
+    $callee <: or {
+      r"(?:it|test|describe|suite)(?:\s*\.\s*(?:only|skip|concurrent|sequential|shuffle|fails))*",
+      JsCallExpression(callee=r"(?:it|test|describe|suite)(?:\s*\.\s*(?:only|skip|concurrent|sequential|shuffle|fails))*\s*\.\s*(?:each|for|skipIf|runIf)")
+    }
+  },
+  `$_.describe.configure($options)` where {
+    $options <: JsObjectExpression(members=some or {
+      JsPropertyObjectMember(name=JsLiteralMemberName() as $key, value=$value) where {
+        $key <: r"retries",
+        not $value <: `0`
+      },
+      JsShorthandPropertyObjectMember(name=$key) where { $key <: r"retries" }
+    } as $member)
+  },
+  `jest.retryTimes($...)` as $member
+} where {
+  register_diagnostic(span=$member, message="Flaky-test crutch: retrying a test hides its flakiness instead of fixing it. Make the test stable, or quarantine it and track the fix.", severity="error")
+}
