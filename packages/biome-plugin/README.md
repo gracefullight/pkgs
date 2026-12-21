@@ -38,10 +38,11 @@ The preset:
 - turns on Biome's built-in test rules for the same files in an `overrides` block: `suspicious` `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`; `style` `useTestHooksOnTop`, `useTestHooksInOrder`; `nursery` `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes` (all `error`) and `useValidTestTitle` (`warn`).
 - registers the flaky-test and Vitest plugins `no-test-retries` and `vitest-mock-at-module-scope` with the same scope, and turns on Biome's Playwright rules for the same files: `suspicious` `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`; `nursery` `noPlaywrightUnsafeReferences`; `correctness` `noPlaywrightMissingAwait` (all `error`). The Playwright rules only look at Playwright calls (`page.*`, locators, web-first `expect`), so Vitest and Testing Library code is not affected. One exception: in Vitest browser mode, `noPlaywrightMissingAwait` also reports `expect(page.getByText(...)).toBeVisible()` without `await`; write `await expect.element(...)` there.
 - registers the `sensitive-equality` plugin (`warn`) with the same scope.
+- registers the `no-console-in-test` plugin (`error`) with the same scope.
 
 The other Playwright rules stay off: `usePlaywrightValidDescribeCallback` also reports Vitest's `describe("...", async () => {})`, which Vitest supports, and `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods` and `noPlaywrightUselessAwait` are style preferences. Turn them on in your own `overrides` if you want them.
 
-Two more test smells are handled without a new plugin. Assertions in `beforeEach` / `beforeAll` / `afterEach` / `afterAll` (Verify In Setup) are already reported by `noMisplacedAssertion`; it does not report `expect.extend()`, `expect.addSnapshotSerializer()` or `expect.addEqualityTesters()`, but it does report `vi.waitFor(() => expect(...))`, `expect.poll()` and `expect.hasAssertions()` in a hook, and it does not look inside Playwright `test.beforeEach()` hooks, where `await expect(locator).toBeVisible()` is a normal readiness wait. Console output left in tests (Transcripting Test) is not checked: Biome's `noConsole` also reports console spies such as `expect(console.error).toHaveBeenCalled()` and `vi.mocked(console.info)`, and its `allow` option can only exempt whole methods, so it stays off.
+Assertions in `beforeEach` / `beforeAll` / `afterEach` / `afterAll` (Verify In Setup) are already reported by `noMisplacedAssertion`; it does not report `expect.extend()`, `expect.addSnapshotSerializer()` or `expect.addEqualityTesters()`, but it does report `vi.waitFor(() => expect(...))`, `expect.poll()` and `expect.hasAssertions()` in a hook, and it does not look inside Playwright `test.beforeEach()` hooks, where `await expect(locator).toBeVisible()` is a normal readiness wait. Console output left in tests (Transcripting Test) is reported by the `no-console-in-test` plugin instead of Biome's `noConsole`, because `noConsole` also reports console spies such as `expect(console.error).toHaveBeenCalled()` and `vi.mocked(console.info)`, and its `allow` option can only exempt whole methods.
 
 It leaves out `no-focused-tests`, because the built-in `noFocusedTests` already reports `.only`, `fit` and `fdescribe` (with an autofix), and `no-relative-imports`, which is not a test rule and depends on your path aliases. Add either one to your own `plugins` if you want it.
 
@@ -129,6 +130,10 @@ Test-smell plugins should be scoped to test files, and are meant to be enforced 
     },
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/sensitive-equality.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-console-in-test.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
@@ -373,6 +378,26 @@ expect(label).toBe(order.toString());
 // ✅ OK
 expect(order).toEqual({ id: 1 });
 expect(date.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+```
+
+### no-console-in-test
+
+Reports calls of the console printing methods in tests (Transcripting Test, from SNUTS.js / TestSmellDetectorJs): `log`, `info`, `debug`, `warn`, `error`, `trace`, `table`, `dir`, `dirxml`, `group`, `groupCollapsed`, `count`, `timeLog`, `timeEnd` and `assert`, on `console`, `globalThis.console` or `window.console`, including `console["log"](...)` and `console?.log(...)`. Output left in a test asserts nothing and buries real failures in the run log. Only real calls are reported. A reference without a call is not: `vi.spyOn(console, "error")`, `expect(console.error).toHaveBeenCalled()`, `vi.mocked(console.info)`, `console.error = vi.fn()`, `console.log` passed as a callback, `console.log.bind(console)`, or destructuring `const { error } = console`. Methods that print nothing (`time`, `groupEnd`, `countReset`) and other objects (`logger.log(...)`) are not reported either.
+
+```typescript
+// ❌ Error
+console.log(result);
+
+// ✅ OK
+const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+run();
+expect(spy).toHaveBeenCalledWith("boom");
+```
+
+For a file that tests a logger and prints on purpose, turn the rule off for that file with a comment on its first line (one line works the same with `// biome-ignore lint/plugin/no-console-in-test: <reason>`):
+
+```typescript
+// biome-ignore-all lint/plugin/no-console-in-test: this file tests the console logger
 ```
 
 ## Flaky-test and Vitest rules

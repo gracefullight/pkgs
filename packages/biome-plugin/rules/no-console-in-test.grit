@@ -1,0 +1,27 @@
+// Test smell (Transcripting Test): console output left in a test prints to
+// the run log instead of asserting anything, and buries real failures in
+// noise. Assert on the value, or spy on console and assert on the spy.
+// Only calls of the printing methods are reported (console.log(...),
+// console.error(...), globalThis.console.warn(...), console["info"](...)).
+// A reference without a call is not: vi.spyOn(console, "error"),
+// expect(console.error).toHaveBeenCalled(), vi.mocked(console.info),
+// console.error = vi.fn(), or console.log passed as a callback.
+// From SNUTS.js / TestSmellDetectorJs (Transcripting Test).
+language js
+
+JsCallExpression(callee=$callee) as $call where {
+  $callee <: or {
+    JsStaticMemberExpression(object=or {
+      `console`,
+      `globalThis.console`,
+      `window.console`
+    }, member=$method),
+    JsComputedMemberExpression(object=or {
+      `console`,
+      `globalThis.console`,
+      `window.console`
+    }, member=JsStringLiteralExpression() as $method)
+  },
+  $method <: r"[\"']?(?:log|info|debug|warn|error|trace|table|dir|dirxml|group|groupCollapsed|count|timeLog|timeEnd|assert)[\"']?",
+  register_diagnostic(span=$call, message="Test smell: console output left in a test asserts nothing and buries real failures. Remove it, or spy on console and assert on the spy.", severity="error")
+}
