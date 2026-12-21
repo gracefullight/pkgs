@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.11](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.10...@gracefullight/biome-plugin@0.2.11) (2026-12-21)
+
+
+### Features
+
+* **biome-plugin:** add no-console-in-test rule reporting only console calls ([#99](https://github.com/gracefullight/pkgs/issues/99)) ([f5d79eb](https://github.com/gracefullight/pkgs/commit/f5d79eb332443f0e910214ebdd4bf91bac9096e6))
+* **biome-plugin:** add sensitive-equality test smell rule ([#98](https://github.com/gracefullight/pkgs/issues/98)) ([0c5e84b](https://github.com/gracefullight/pkgs/commit/0c5e84b1f68abe64695151da3f39f74553cfeb9b))
+* **biome-plugin:** add sonar assertion, structure and parameterized test rules ([#100](https://github.com/gracefullight/pkgs/issues/100)) ([fa9e1c1](https://github.com/gracefullight/pkgs/commit/fa9e1c12b7874a58523a4241a071698ba998c022))
+* **biome-plugin:** add test retry and vi.mock scope rules with playwright built-ins ([#96](https://github.com/gracefullight/pkgs/issues/96)) ([0d9b753](https://github.com/gracefullight/pkgs/commit/0d9b7532a147e112039cdf8b490fd0607c67b47a))
+
 ## [0.2.10](https://github.com/gracefullight/pkgs/compare/@gracefullight/biome-plugin@0.2.9...@gracefullight/biome-plugin@0.2.10) (2026-12-20)
 
 
