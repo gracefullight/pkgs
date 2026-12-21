@@ -46,6 +46,7 @@ const PRESET_RULES = [
   "no-test-retries",
   "vitest-mock-at-module-scope",
   "sensitive-equality",
+  "no-console-in-test",
 ];
 
 // Playwright built-ins turned on for SonarJS S8959 (page.pause), S8783 (force: true),
@@ -117,6 +118,15 @@ it("formats the order", () => {
 });
 `;
 
+const CONSOLE_TEST = `import { expect, it, vi } from "vitest";
+
+it("prints instead of asserting", () => {
+  vi.spyOn(console, "error");
+  console.log(calc());
+  expect(console.error).not.toHaveBeenCalled();
+});
+`;
+
 beforeAll(() => {
   tempDir = mkdtempSync(join(tmpdir(), "biome-plugin-preset-"));
 
@@ -139,6 +149,7 @@ beforeAll(() => {
   writeFileSync(join(tempDir, "e2e/checkout.spec.ts"), PLAYWRIGHT_SPEC);
   writeFileSync(join(tempDir, "src/mocks.test.ts"), VITEST_STABILITY_TEST);
   writeFileSync(join(tempDir, "src/format.test.ts"), SENSITIVE_EQUALITY_TEST);
+  writeFileSync(join(tempDir, "src/console.test.ts"), CONSOLE_TEST);
 
   // Nested workspace package with its own config and no node_modules of its own.
   mkdirSync(join(tempDir, "packages/web/tests"), { recursive: true });
@@ -242,6 +253,11 @@ describe.skipIf(!presetSupported)(`presets/test-rules.json with Biome ${biomeVer
   it("warns on assertions that compare a toString() result", () => {
     const output = runBiomeLint(tempDir, "src/format.test.ts");
     expect(output).toContain("Test smell (sensitive equality)");
+  });
+
+  it("reports console calls but not console spies", () => {
+    const output = runBiomeLint(tempDir, "src/console.test.ts");
+    expect(output.match(/Test smell: console output left in a test/g)).toHaveLength(1);
   });
 
   it("leaves files outside the test globs alone", () => {

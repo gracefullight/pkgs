@@ -38,10 +38,11 @@ bun add -D @gracefullight/biome-plugin
 - 같은 파일에 대해 `overrides` 블록으로 Biome 내장 테스트 규칙을 켭니다: `suspicious`의 `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`, `style`의 `useTestHooksOnTop`, `useTestHooksInOrder`, `nursery`의 `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes`(모두 `error`), `useValidTestTitle`(`warn`).
 - 불안정 테스트·Vitest 플러그인 `no-test-retries`, `vitest-mock-at-module-scope`를 같은 범위로 등록하고, 같은 파일에 Biome의 Playwright 규칙을 켭니다: `suspicious`의 `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`, `nursery`의 `noPlaywrightUnsafeReferences`, `correctness`의 `noPlaywrightMissingAwait`(모두 `error`). Playwright 규칙은 Playwright 호출(`page.*`, locator, web-first `expect`)만 보므로 Vitest와 Testing Library 코드에는 영향이 없습니다. 예외가 하나 있습니다. Vitest 브라우저 모드에서 `await` 없이 쓴 `expect(page.getByText(...)).toBeVisible()`도 `noPlaywrightMissingAwait`가 보고합니다. 이 경우 `await expect.element(...)`로 쓰세요.
 - `sensitive-equality` 플러그인(`warn`)을 같은 범위로 등록합니다.
+- `no-console-in-test` 플러그인(`error`)을 같은 범위로 등록합니다.
 
 나머지 Playwright 규칙은 켜지 않았습니다. `usePlaywrightValidDescribeCallback`은 Vitest가 지원하는 `describe("...", async () => {})`도 보고하고, `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods`, `noPlaywrightUselessAwait`는 스타일 취향에 가까운 규칙입니다. 필요하면 직접 `overrides`에서 켜세요.
 
-테스트 스멜 두 가지는 새 플러그인 없이 처리합니다. `beforeEach` / `beforeAll` / `afterEach` / `afterAll` 안의 단언(Verify In Setup)은 `noMisplacedAssertion`이 이미 보고합니다. 이 규칙은 `expect.extend()`, `expect.addSnapshotSerializer()`, `expect.addEqualityTesters()`는 보고하지 않지만, 훅 안의 `vi.waitFor(() => expect(...))`, `expect.poll()`, `expect.hasAssertions()`는 보고합니다. Playwright `test.beforeEach()` 훅 안은 보지 않으므로, 준비 상태를 기다리는 `await expect(locator).toBeVisible()`은 그대로 쓸 수 있습니다. 테스트에 남은 콘솔 출력(Transcripting Test)은 검사하지 않습니다. Biome의 `noConsole`은 `expect(console.error).toHaveBeenCalled()`, `vi.mocked(console.info)` 같은 콘솔 spy도 보고하고, `allow` 옵션은 메서드 단위로만 예외를 둘 수 있어서 켜지 않았습니다.
+`beforeEach` / `beforeAll` / `afterEach` / `afterAll` 안의 단언(Verify In Setup)은 `noMisplacedAssertion`이 이미 보고합니다. 이 규칙은 `expect.extend()`, `expect.addSnapshotSerializer()`, `expect.addEqualityTesters()`는 보고하지 않지만, 훅 안의 `vi.waitFor(() => expect(...))`, `expect.poll()`, `expect.hasAssertions()`는 보고합니다. Playwright `test.beforeEach()` 훅 안은 보지 않으므로, 준비 상태를 기다리는 `await expect(locator).toBeVisible()`은 그대로 쓸 수 있습니다. 테스트에 남은 콘솔 출력(Transcripting Test)은 Biome의 `noConsole` 대신 `no-console-in-test` 플러그인이 보고합니다. `noConsole`은 `expect(console.error).toHaveBeenCalled()`, `vi.mocked(console.info)` 같은 콘솔 spy도 보고하고, `allow` 옵션은 메서드 단위로만 예외를 둘 수 있기 때문입니다.
 
 `no-focused-tests`는 넣지 않았습니다. 내장 `noFocusedTests`가 `.only`, `fit`, `fdescribe`를 이미 잡고 자동 수정도 제공하기 때문입니다. `no-relative-imports`도 넣지 않았습니다. 테스트 규칙이 아니고 프로젝트의 경로 별칭에 따라 달라지기 때문입니다. 필요하면 직접 `plugins`에 추가하세요.
 
@@ -129,6 +130,10 @@ Biome 2.6.9 이전 버전을 쓰거나 규칙을 골라 쓰려면 플러그인�
     },
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/sensitive-equality.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/no-console-in-test.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
@@ -256,6 +261,26 @@ expect(label).toBe(order.toString());
 // ✅ OK
 expect(order).toEqual({ id: 1 });
 expect(date.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+```
+
+### no-console-in-test
+
+테스트 안의 콘솔 출력 메서드 호출을 보고합니다(Transcripting Test, SNUTS.js / TestSmellDetectorJs). 대상은 `console`, `globalThis.console`, `window.console`의 `log`, `info`, `debug`, `warn`, `error`, `trace`, `table`, `dir`, `dirxml`, `group`, `groupCollapsed`, `count`, `timeLog`, `timeEnd`, `assert` 호출이고 `console["log"](...)`, `console?.log(...)` 형태도 포함합니다. 테스트에 남은 출력은 아무것도 단언하지 않고 실행 로그 속에 실제 실패를 묻어 버립니다. 실제 호출만 보고합니다. 호출 없는 참조는 보고하지 않습니다: `vi.spyOn(console, "error")`, `expect(console.error).toHaveBeenCalled()`, `vi.mocked(console.info)`, `console.error = vi.fn()`, 콜백으로 넘긴 `console.log`, `console.log.bind(console)`, `const { error } = console` 같은 구조 분해. 아무것도 출력하지 않는 메서드(`time`, `groupEnd`, `countReset`)와 다른 객체(`logger.log(...)`)도 보고하지 않습니다.
+
+```typescript
+// ❌ Error
+console.log(result);
+
+// ✅ OK
+const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+run();
+expect(spy).toHaveBeenCalledWith("boom");
+```
+
+로거를 테스트하느라 일부러 출력하는 파일은 첫 줄에 주석을 달아 그 파일에서만 규칙을 끕니다(한 줄만 끌 때는 `// biome-ignore lint/plugin/no-console-in-test: <이유>`):
+
+```typescript
+// biome-ignore-all lint/plugin/no-console-in-test: this file tests the console logger
 ```
 
 ## 불안정 테스트·Vitest 규칙

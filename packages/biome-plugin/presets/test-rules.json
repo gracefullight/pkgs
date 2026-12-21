@@ -64,6 +64,11 @@
       "path": "../rules/sensitive-equality.grit",
       "resolutionKind": "config",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-console-in-test.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ],
   "overrides": [
