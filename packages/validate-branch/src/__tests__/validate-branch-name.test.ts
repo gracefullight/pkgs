@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   getCurrentBranchName,
   validateBranchName,
@@ -356,20 +359,35 @@ describe("validateWithDetails", () => {
 });
 
 describe("getCurrentBranchName", () => {
-  let _originalCwd: string;
+  let root: string;
+  const originalCwd = process.cwd();
 
   beforeEach(() => {
-    _originalCwd = process.cwd();
+    root = mkdtempSync(join(tmpdir(), "branch-name-"));
   });
 
-  it("should return current branch name in git repository", async () => {
-    const branchName = await getCurrentBranchName();
-    if (branchName) {
-      expect(typeof branchName).toBe("string");
-      expect(branchName.length).toBeGreaterThan(0);
-    } else {
-      expect(branchName).toBeNull();
+  afterEach(() => {
+    process.chdir(originalCwd);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function useRepository(head?: string): void {
+    const gitdir = join(root, ".git");
+    mkdirSync(gitdir);
+    if (head !== undefined) {
+      writeFileSync(join(gitdir, "HEAD"), head);
     }
+    process.chdir(root);
+  }
+
+  it("should return current branch name in git repository", async () => {
+    useRepository("ref: refs/heads/feature/login\n");
+    expect(await getCurrentBranchName()).toBe("feature/login");
+  });
+
+  it("should return null on a detached HEAD", async () => {
+    useRepository("4b825dc642cb6eb9a060e54bf8d69288fbee4904\n");
+    expect(await getCurrentBranchName()).toBeNull();
   });
 
   it("should return null when not in git repository", async () => {
@@ -384,17 +402,16 @@ describe("getCurrentBranchName", () => {
   });
 
   it("should handle git errors gracefully", async () => {
-    expect(async () => {
-      await getCurrentBranchName();
-    }).not.toThrow();
+    // A .git directory without HEAD makes the read fail; the error must resolve to null.
+    useRepository();
+    await expect(getCurrentBranchName()).resolves.toBeNull();
   });
 
   it("should return a string that could be validated", async () => {
+    useRepository("ref: refs/heads/feature/login\n");
     const branchName = await getCurrentBranchName();
-    if (branchName) {
-      const isValid = validateBranchName(branchName);
-      expect(typeof isValid).toBe("boolean");
-    }
+    expect(branchName).toBe("feature/login");
+    expect(validateBranchName(branchName ?? "")).toBe(true);
   });
 });
 

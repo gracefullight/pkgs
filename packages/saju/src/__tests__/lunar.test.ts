@@ -81,26 +81,22 @@ describe("Lunar Calendar", () => {
       expect(backToSolar.day).toBe(original.day);
     });
 
-    it("should handle various dates in round-trip", () => {
-      const testDates = [
-        { year: 1990, month: 3, day: 20 },
-        { year: 2010, month: 8, day: 1 },
-        { year: 2020, month: 12, day: 31 },
-      ];
+    it.each([
+      { year: 1990, month: 3, day: 20 },
+      { year: 2010, month: 8, day: 1 },
+      { year: 2020, month: 12, day: 31 },
+    ])("should handle $year-$month-$day in round-trip", (date) => {
+      const lunar = getLunarDate(date.year, date.month, date.day);
+      const backToSolar = getSolarDate(
+        lunar.lunarYear,
+        lunar.lunarMonth,
+        lunar.lunarDay,
+        lunar.isLeapMonth,
+      );
 
-      for (const date of testDates) {
-        const lunar = getLunarDate(date.year, date.month, date.day);
-        const backToSolar = getSolarDate(
-          lunar.lunarYear,
-          lunar.lunarMonth,
-          lunar.lunarDay,
-          lunar.isLeapMonth,
-        );
-
-        expect(backToSolar.year).toBe(date.year);
-        expect(backToSolar.month).toBe(date.month);
-        expect(backToSolar.day).toBe(date.day);
-      }
+      expect(backToSolar.year).toBe(date.year);
+      expect(backToSolar.month).toBe(date.month);
+      expect(backToSolar.day).toBe(date.day);
     });
   });
 });

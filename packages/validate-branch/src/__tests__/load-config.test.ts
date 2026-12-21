@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,9 +23,7 @@ describe("loadConfig", () => {
       "branch.config.mjs",
     ];
     for (const file of configFiles) {
-      try {
-        await unlink(join(testDir, file));
-      } catch {}
+      await rm(join(testDir, file), { force: true });
     }
   });
 

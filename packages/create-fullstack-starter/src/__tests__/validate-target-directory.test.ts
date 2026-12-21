@@ -120,19 +120,19 @@ describe("cloneTemplate", () => {
 
   it("should throw when repo does not exist", () => {
     const dest = path.join(testRoot, "bad-repo");
-    expect(() => cloneTemplate("nonexistent/repo-that-does-not-exist-xyz", dest, false)).toThrow();
+    expect(() => cloneTemplate("nonexistent/repo-that-does-not-exist-xyz", dest, false)).toThrow(
+      /Command failed: git clone/,
+    );
   }, 15_000);
 
   it("should not leave temp directory on failure for current dir clone", () => {
     const tmpBefore = readdirSync(tmpdir()).filter((f) => f.startsWith("fullstack-starter-"));
 
-    try {
-      cloneTemplate("nonexistent/repo-that-does-not-exist-xyz", testRoot, true);
-    } catch {
-      // expected
-    }
+    expect(() => cloneTemplate("nonexistent/repo-that-does-not-exist-xyz", testRoot, true)).toThrow(
+      /Command failed: git clone/,
+    );
 
     const tmpAfter = readdirSync(tmpdir()).filter((f) => f.startsWith("fullstack-starter-"));
-    expect(tmpAfter.length).toBe(tmpBefore.length);
+    expect(tmpAfter).toHaveLength(tmpBefore.length);
   }, 15_000);
 });

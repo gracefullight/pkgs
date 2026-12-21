@@ -80,15 +80,13 @@ describe("twelve-stages", () => {
   });
 
   describe("getTwelveStageLabel", () => {
-    it("should have info for all twelve stages", () => {
-      for (const stage of TWELVE_STAGES) {
-        const label = getTwelveStageLabel(stage);
-        expect(label.key).toBe(stage);
-        expect(label.korean).toBeDefined();
-        expect(label.hanja).toBeDefined();
-        expect(label.meaning).toBeDefined();
-        expect(["strong", "neutral", "weak"]).toContain(label.strength);
-      }
+    it.each(TWELVE_STAGES)("should have info for twelve stage %s", (stage) => {
+      const label = getTwelveStageLabel(stage);
+      expect(label.key).toBe(stage);
+      expect(label.korean).toBeDefined();
+      expect(label.hanja).toBeDefined();
+      expect(label.meaning).toBeDefined();
+      expect(["strong", "neutral", "weak"]).toContain(label.strength);
     });
 
     it("should have correct korean names", () => {

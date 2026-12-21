@@ -19,18 +19,6 @@ const require = createRequire(import.meta.url);
 const biomePath = require.resolve("@biomejs/biome/bin/biome");
 const biomeVersion = (require("@biomejs/biome/package.json") as { version: string }).version;
 
-// The preset needs `resolutionKind` and the nursery test rules, first available together in 2.6.9.
-const MIN_BIOME = [2, 6, 9];
-const presetSupported = (() => {
-  const parts = biomeVersion.split(".").map((n) => Number.parseInt(n, 10));
-  for (let i = 0; i < MIN_BIOME.length; i++) {
-    const a = parts[i] ?? 0;
-    const b = MIN_BIOME[i] ?? 0;
-    if (a !== b) return a > b;
-  }
-  return true;
-})();
-
 const TEST_INCLUDES = ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"];
 const PRESET_RULES = [
   "no-empty-test",
@@ -212,6 +200,7 @@ describe("presets/test-rules.json", () => {
   });
 
   it("points every plugin at an existing rule file, resolved from the preset", () => {
+    expect(preset.plugins).toHaveLength(PRESET_RULES.length);
     for (const plugin of preset.plugins) {
       expect(plugin.resolutionKind).toBe("config");
       expect(existsSync(resolve(packageDir, "presets", plugin.path))).toBe(true);
@@ -231,11 +220,13 @@ describe("presets/test-rules.json", () => {
 
   it("turns on the Playwright built-ins as errors", () => {
     const rules = preset.overrides[0]?.linter.rules ?? {};
-    for (const [group, names] of Object.entries(PLAYWRIGHT_BUILTINS)) {
-      for (const name of names) {
-        expect(rules[group]?.[name]).toBe("error");
-      }
-    }
+    const expected = Object.fromEntries(
+      Object.entries(PLAYWRIGHT_BUILTINS).map(([group, names]) => [
+        group,
+        Object.fromEntries(names.map((name) => [name, "error"])),
+      ]),
+    );
+    expect(rules).toMatchObject(expected);
   });
 
   it("leaves out usePlaywrightValidDescribeCallback, which flags Vitest async describe", () => {
@@ -259,7 +250,7 @@ describe("presets/test-rules.json", () => {
   });
 });
 
-describe.skipIf(!presetSupported)(`presets/test-rules.json with Biome ${biomeVersion}`, () => {
+describe(`presets/test-rules.json with Biome ${biomeVersion}`, () => {
   it("reports plugin and built-in test rules when extended by package name", () => {
     const output = runBiomeLint(tempDir, "src/math.test.ts");
     expect(output).not.toContain("deserialize");

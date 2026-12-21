@@ -90,7 +90,7 @@ describe("getSaju integration", () => {
     });
 
     expect(result.yearlyLuck).toBeDefined();
-    expect(result.yearlyLuck.length).toBe(3);
+    expect(result.yearlyLuck).toHaveLength(3);
     expect(result.yearlyLuck[0].year).toBe(2024);
     expect(result.yearlyLuck[2].year).toBe(2026);
   });
@@ -110,7 +110,7 @@ describe("getSaju integration", () => {
       currentYear: 2024,
     });
 
-    expect(result.yearlyLuck.length).toBe(16);
+    expect(result.yearlyLuck).toHaveLength(16);
     expect(result.yearlyLuck[0].year).toBe(2019);
     expect(result.yearlyLuck[15].year).toBe(2034);
   });

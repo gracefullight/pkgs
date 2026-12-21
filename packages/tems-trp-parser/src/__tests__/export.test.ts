@@ -53,6 +53,7 @@ describe("synchronous TRP exports", () => {
 
   afterEach(async () => {
     // Allow asynchronous writers in a regression run against the old implementation to settle.
+    // biome-ignore lint/plugin/sleepy-test: lets a regressed async file writer flush before the temp dir is removed; fake timers cannot flush real fs streams
     await new Promise((resolve) => setTimeout(resolve, 20));
     vi.restoreAllMocks();
     rmSync(root, { recursive: true, force: true });

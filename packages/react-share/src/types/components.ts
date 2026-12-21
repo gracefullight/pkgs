@@ -24,5 +24,4 @@ export interface HeadlessShareButtonRenderProps {
 }
 
 export type HeadlessShareButtonChildren =
-  | ReactNode
-  | ((props: HeadlessShareButtonRenderProps) => ReactNode);
+  ReactNode | ((props: HeadlessShareButtonRenderProps) => ReactNode);

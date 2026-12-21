@@ -22,10 +22,9 @@ describe("yongshen", () => {
       // Use a balanced chart where 억부 method is used (not formation)
       const result = analyzeYongShen("甲子", "丙寅", "庚申", "丁亥");
 
-      if (result.method.key !== "formation") {
-        const hasKiShen = Object.values(result.allElements).some((e) => e.isKiShen);
-        expect(hasKiShen).toBe(true);
-      }
+      expect(result.method.key).toBe("balance");
+      const hasKiShen = Object.values(result.allElements).some((e) => e.isKiShen);
+      expect(hasKiShen).toBe(true);
     });
 
     it("uses 억부 method for 중화 strength (조후 is adjustment, not primary)", () => {
@@ -75,10 +74,9 @@ describe("yongshen", () => {
     it("includes secondary element recommendations when present", () => {
       const yongShen = analyzeYongShen("甲子", "丙寅", "甲辰", "乙亥");
 
-      if (yongShen.secondary) {
-        const recommendations = getElementRecommendations(yongShen);
-        expect(recommendations.colors.length).toBeGreaterThan(2);
-      }
+      expect(yongShen.secondary).toBeDefined();
+      const recommendations = getElementRecommendations(yongShen);
+      expect(recommendations.colors.length).toBeGreaterThan(2);
     });
   });
 });

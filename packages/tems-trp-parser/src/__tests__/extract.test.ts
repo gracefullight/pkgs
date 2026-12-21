@@ -156,7 +156,7 @@ describe("parseAllFields", () => {
   it("should parse multiple fields", () => {
     const data = new Uint8Array([0x08, 0x01, 0x10, 0x02]);
     const fields = parseAllFields(data);
-    expect(fields.length).toBe(2);
+    expect(fields).toHaveLength(2);
     expect(fields[0]).toEqual([1, 0, 1]);
     expect(fields[1]).toEqual([2, 0, 2]);
   });
@@ -241,7 +241,7 @@ describe("iterLengthPrefixedMessages", () => {
     chunk2[0] = 0x02;
     chunk2.set(data, 1);
     const messages = [...iterLengthPrefixedMessages([chunk1, chunk2])];
-    expect(messages.length).toBe(1);
+    expect(messages).toHaveLength(1);
     expect(messages[0]?.length).toBe(300);
   });
 
