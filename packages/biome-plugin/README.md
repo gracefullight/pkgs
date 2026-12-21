@@ -37,8 +37,11 @@ The preset:
 - registers ten test-smell plugins (`no-empty-test`, `no-assertion`, `tautological-expect`, `self-compare-expect`, `conditional-only-expect`, `empty-catch`, `expect-without-matcher`, `sleepy-test`, `standalone-expect`, `unawaited-async-expect`), each scoped to `**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**`;
 - turns on Biome's built-in test rules for the same files in an `overrides` block: `suspicious` `noFocusedTests`, `noSkippedTests`, `noIdenticalTestTitle`, `noDuplicateTestHooks`, `noMisplacedAssertion`, `noConditionalExpect`, `useExpect`; `style` `useTestHooksOnTop`, `useTestHooksInOrder`; `nursery` `noFloatingPromises`, `noReturnInTest`, `useExpectToHaveLength`, `useExpectToContain`, `useExpectToHaveBeenCalled`, `useExpectToHaveBeenCalledTimes` (all `error`) and `useValidTestTitle` (`warn`).
 - registers the flaky-test and Vitest plugins `no-test-retries` and `vitest-mock-at-module-scope` with the same scope, and turns on Biome's Playwright rules for the same files: `suspicious` `noPlaywrightPagePause`, `noPlaywrightForceOption`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightWaitForNavigation`; `nursery` `noPlaywrightUnsafeReferences`; `correctness` `noPlaywrightMissingAwait` (all `error`). The Playwright rules only look at Playwright calls (`page.*`, locators, web-first `expect`), so Vitest and Testing Library code is not affected. One exception: in Vitest browser mode, `noPlaywrightMissingAwait` also reports `expect(page.getByText(...)).toBeVisible()` without `await`; write `await expect.element(...)` there.
+- registers the `sensitive-equality` plugin (`warn`) with the same scope.
 
 The other Playwright rules stay off: `usePlaywrightValidDescribeCallback` also reports Vitest's `describe("...", async () => {})`, which Vitest supports, and `noPlaywrightElementHandle`, `noPlaywrightEval`, `noPlaywrightWaitForSelector`, `noPlaywrightNthMethods` and `noPlaywrightUselessAwait` are style preferences. Turn them on in your own `overrides` if you want them.
+
+Two more test smells are handled without a new plugin. Assertions in `beforeEach` / `beforeAll` / `afterEach` / `afterAll` (Verify In Setup) are already reported by `noMisplacedAssertion`; it does not report `expect.extend()`, `expect.addSnapshotSerializer()` or `expect.addEqualityTesters()`, but it does report `vi.waitFor(() => expect(...))`, `expect.poll()` and `expect.hasAssertions()` in a hook, and it does not look inside Playwright `test.beforeEach()` hooks, where `await expect(locator).toBeVisible()` is a normal readiness wait. Console output left in tests (Transcripting Test) is not checked: Biome's `noConsole` also reports console spies such as `expect(console.error).toHaveBeenCalled()` and `vi.mocked(console.info)`, and its `allow` option can only exempt whole methods, so it stays off.
 
 It leaves out `no-focused-tests`, because the built-in `noFocusedTests` already reports `.only`, `fit` and `fdescribe` (with an autofix), and `no-relative-imports`, which is not a test rule and depends on your path aliases. Add either one to your own `plugins` if you want it.
 
@@ -123,6 +126,10 @@ Test-smell plugins should be scoped to test files, and are meant to be enforced 
     {
       "path": "node_modules/@gracefullight/biome-plugin/rules/vitest-mock-at-module-scope.grit",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "node_modules/@gracefullight/biome-plugin/rules/sensitive-equality.grit",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ]
 }
@@ -191,7 +198,7 @@ export * from "@/all";
 
 ## Test smells
 
-Scope these plugins to test files (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — see the Usage snippet above). All report as errors except `sleepy-test`, which reports as a warning.
+Scope these plugins to test files (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`, `tests/**`, `e2e/**` — see the Usage snippet above). All report as errors except `sleepy-test` and `sensitive-equality`, which report as warnings.
 
 ### no-focused-tests
 
@@ -352,6 +359,20 @@ it("loads", async () => {
 it("loads", async () => {
   await expect(load()).resolves.toBe(4);
 });
+```
+
+### sensitive-equality
+
+Warns (`severity="warn"`) when an assertion compares the result of a zero-argument `.toString()`, on either side of `toBe`, `toEqual`, `toStrictEqual`, `toContain` or `toMatch` (also with `.not`) (Sensitive Equality, from SNUTS.js / TestSmellDetectorJs). The default string form changes when a field, locale or time zone changes, so the test breaks although the behaviour did not. Compare the value or its fields, or use an explicit format: `toISOString()`, `url.href`, `buf.toString("utf8")`, `n.toString(16)`. The smell is defined by `toString()`, so `String(x)` and template literals are not reported, nor are `toString()` calls with arguments, `toString()` used to build an input (`expect(parse(id.toString()))`), or tests and suites whose title mentions `toString` (they test it on purpose).
+
+```typescript
+// ⚠️ Warning
+expect(order.toString()).toBe("Order(1)");
+expect(label).toBe(order.toString());
+
+// ✅ OK
+expect(order).toEqual({ id: 1 });
+expect(date.toISOString()).toBe("2026-01-01T00:00:00.000Z");
 ```
 
 ## Flaky-test and Vitest rules

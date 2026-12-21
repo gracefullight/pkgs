@@ -1,0 +1,37 @@
+// Test smell (Sensitive Equality): the assertion compares the output of a
+// zero-argument toString(), so it breaks when the default string form changes
+// (a new field, a locale, a time zone) although the behaviour did not. Compare
+// the value or the fields you care about, or use an explicit format
+// (toISOString(), url.href, buf.toString("utf8"), n.toString(16)).
+// Only explicit `.toString()` is reported, on either side of toBe / toEqual /
+// toStrictEqual / toContain / toMatch (and their .not form). String(x),
+// template literals and toString() calls with arguments are not, and neither
+// are tests or suites whose title mentions toString (they test it on purpose).
+// From SNUTS.js / TestSmellDetectorJs (Sensitive Equality).
+language js
+
+or {
+  `expect($actual).$matcher($...)`,
+  `expect($actual).not.$matcher($...)`
+} as $call where {
+  $matcher <: or {
+    `toBe`,
+    `toEqual`,
+    `toStrictEqual`,
+    `toContain`,
+    `toMatch`
+  },
+  or {
+    $actual <: `$_.toString()`,
+    $call <: `expect($_).$_($expected)` where { $expected <: `$_.toString()` },
+    $call <: `expect($_).not.$_($expected)` where { $expected <: `$_.toString()` }
+  },
+  not $call <: within `$_($title, $...)` where {
+    $title <: or {
+      JsStringLiteralExpression(),
+      JsTemplateExpression()
+    },
+    $title <: r"(?is).*tostring.*"
+  },
+  register_diagnostic(span=$call, message="Test smell (sensitive equality): this assertion compares a toString() result, so it breaks when the string form changes. Compare the value or its fields, or use an explicit format.", severity="warn")
+}

@@ -45,6 +45,7 @@ const PRESET_RULES = [
   "unawaited-async-expect",
   "no-test-retries",
   "vitest-mock-at-module-scope",
+  "sensitive-equality",
 ];
 
 // Playwright built-ins turned on for SonarJS S8959 (page.pause), S8783 (force: true),
@@ -109,6 +110,13 @@ describe("api", () => {
 });
 `;
 
+const SENSITIVE_EQUALITY_TEST = `import { expect, it } from "vitest";
+
+it("formats the order", () => {
+  expect(order.toString()).toBe("Order(1)");
+});
+`;
+
 beforeAll(() => {
   tempDir = mkdtempSync(join(tmpdir(), "biome-plugin-preset-"));
 
@@ -130,6 +138,7 @@ beforeAll(() => {
   writeFileSync(join(tempDir, "src/not-a-test.ts"), 'it("empty", () => {});\n');
   writeFileSync(join(tempDir, "e2e/checkout.spec.ts"), PLAYWRIGHT_SPEC);
   writeFileSync(join(tempDir, "src/mocks.test.ts"), VITEST_STABILITY_TEST);
+  writeFileSync(join(tempDir, "src/format.test.ts"), SENSITIVE_EQUALITY_TEST);
 
   // Nested workspace package with its own config and no node_modules of its own.
   mkdirSync(join(tempDir, "packages/web/tests"), { recursive: true });
@@ -189,6 +198,11 @@ describe("presets/test-rules.json", () => {
     expect(rules.correctness?.usePlaywrightValidDescribeCallback).toBeUndefined();
   });
 
+  it("leaves out noConsole, which also reports console spies such as expect(console.error)", () => {
+    const rules = preset.overrides[0]?.linter.rules ?? {};
+    expect(rules.suspicious?.noConsole).toBeUndefined();
+  });
+
   it("is published and exported from package.json", () => {
     const pkg = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf-8")) as {
       files: string[];
@@ -223,6 +237,11 @@ describe.skipIf(!presetSupported)(`presets/test-rules.json with Biome ${biomeVer
     const output = runBiomeLint(tempDir, "src/mocks.test.ts");
     expect(output).toContain("Flaky-test crutch: retrying a test");
     expect(output).toContain("vi.mock() is hoisted to the top of the file");
+  });
+
+  it("warns on assertions that compare a toString() result", () => {
+    const output = runBiomeLint(tempDir, "src/format.test.ts");
+    expect(output).toContain("Test smell (sensitive equality)");
   });
 
   it("leaves files outside the test globs alone", () => {
