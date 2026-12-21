@@ -1,0 +1,33 @@
+// Test smell: a test that starts with `if (cond) return;` passes when the
+// condition holds, so the report shows a green test that never ran. Skip it
+// so the report says so: Vitest `ctx.skip()` / `it.skipIf(cond)`, Playwright
+// `test.skip(cond, "reason")`.
+// Sonar S8968 (explicit-test-skip).
+language js
+
+JsCallExpression(callee=$callee, arguments=JsCallArguments(args=[$name, $fn, ...])) where {
+  $callee <: or {
+    `it`,
+    `test`,
+    `it.concurrent`,
+    `test.concurrent`,
+    `it.sequential`,
+    `test.sequential`,
+    `it.only`,
+    `test.only`,
+    JsCallExpression(callee=or {
+      `it.each`,
+      `test.each`,
+      `it.for`,
+      `test.for`
+    })
+  },
+  $fn <: or {
+    JsArrowFunctionExpression(body=JsFunctionBody(statements=[$guard, $_, ...])),
+    JsFunctionExpression(body=JsFunctionBody(statements=[$guard, $_, ...]))
+  },
+  $guard <: JsIfStatement(consequent=$consequent, else_clause=$else),
+  $else <: .,
+  or { $consequent <: `return;`, $consequent <: JsBlockStatement(statements=[`return;`]) },
+  register_diagnostic(span=$guard, message="Test smell: this early return skips the test but reports it as passed. Use ctx.skip() / it.skipIf() (Vitest) or test.skip(condition) (Playwright).", severity="error")
+}

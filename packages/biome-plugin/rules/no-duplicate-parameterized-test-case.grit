@@ -1,0 +1,16 @@
+// Test smell: the same row appears twice in a parameterized dataset, so one
+// case runs twice and the case that was meant to be there is missing.
+// Rows that call functions or construct objects (`[makeUser(), makeUser()]`)
+// are left alone.
+// Sonar S9078 (no-duplicate-parameterized-test-case).
+language js
+
+JsCallExpression(callee=JsCallExpression(callee=$each, arguments=JsCallArguments(args=[
+  $dataset
+]))) where {
+  $each <: r"(?:it|test|describe|suite|bench)(?:\.(?:concurrent|sequential|only|skip|fails|shuffle|todo))*\.(?:each|for)",
+  $dataset <: JsArrayExpression(elements=[..., $row, ..., $row, ...]),
+  not $row <: contains JsCallExpression(),
+  not $row <: contains JsNewExpression(),
+  register_diagnostic(span=$dataset, message="Test smell: this dataset lists the same row more than once, so that case runs twice. Remove the duplicate or change it to the case that was meant.", severity="error")
+}

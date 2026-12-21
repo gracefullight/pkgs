@@ -1,0 +1,116 @@
+// Test smell: a generic matcher where a dedicated one exists, so the failure
+// message says "expected false to be true" instead of naming the values.
+// Covers only what Biome's built-ins in the test-rules preset leave out:
+// - null / undefined / NaN through toBe/toEqual/toStrictEqual;
+// - `instanceof`, `!x`, `a === b` / `a !== b` and `arr.includes(x)` asserted
+//   as a boolean. useExpectEqualityMatcher and useExpectToContain already
+//   report `===`, `!==` and `.includes()` with toBe/toEqual/toStrictEqual(true|false),
+//   so those are reported here only with toBeTruthy()/toBeFalsy();
+// - Playwright locator state read once (`await locator.isVisible()`) instead of
+//   a retrying web-first assertion, in files that import @playwright/test.
+// `!(a || b)` and `!(a && b)` are left to composite-assertions.
+// Sonar S5906 (prefer-specific-assertions), SNUTS.js SubOptimalAssert.
+language js
+
+pattern boolean_literal_assertion($actual) {
+  or {
+    `expect($actual).$matcher(true)`,
+    `expect($actual).$matcher(false)`,
+    `expect($actual).not.$matcher(true)`,
+    `expect($actual).not.$matcher(false)`
+  } where {
+    $matcher <: or {
+      `toBe`,
+      `toEqual`,
+      `toStrictEqual`
+    }
+  }
+}
+
+pattern truthiness_assertion($actual) {
+  or {
+    `expect($actual).toBeTruthy()`,
+    `expect($actual).toBeFalsy()`,
+    `expect($actual).not.toBeTruthy()`,
+    `expect($actual).not.toBeFalsy()`
+  }
+}
+
+pattern boolean_assertion($actual) {
+  or {
+    boolean_literal_assertion($actual),
+    truthiness_assertion($actual)
+  }
+}
+
+or {
+  or {
+    `expect($actual).$matcher(null)`,
+    `expect($actual).not.$matcher(null)`
+  } as $call where {
+    $matcher <: or {
+      `toBe`,
+      `toEqual`,
+      `toStrictEqual`
+    },
+    register_diagnostic(span=$call, message="Test smell: use toBeNull() instead of comparing with null.", severity="error")
+  },
+  or {
+    `expect($actual).$matcher(undefined)`,
+    `expect($actual).not.$matcher(undefined)`
+  } as $call where {
+    $matcher <: or {
+      `toBe`,
+      `toEqual`,
+      `toStrictEqual`
+    },
+    register_diagnostic(span=$call, message="Test smell: use toBeUndefined() or toBeDefined() instead of comparing with undefined.", severity="error")
+  },
+  or {
+    `expect($actual).$matcher(NaN)`,
+    `expect($actual).not.$matcher(NaN)`,
+    `expect($actual).$matcher(Number.NaN)`,
+    `expect($actual).not.$matcher(Number.NaN)`
+  } as $call where {
+    $matcher <: or {
+      `toBe`,
+      `toEqual`,
+      `toStrictEqual`
+    },
+    register_diagnostic(span=$call, message="Test smell: use toBeNaN() instead of comparing with NaN.", severity="error")
+  },
+  boolean_assertion($actual) as $call where {
+    $actual <: `$_ instanceof $_`,
+    register_diagnostic(span=$call, message="Test smell: use toBeInstanceOf() instead of asserting on an instanceof expression.", severity="error")
+  },
+  boolean_assertion($actual) as $call where {
+    $actual <: `!$operand`,
+    not $operand <: `($_ && $_)`,
+    not $operand <: `($_ || $_)`,
+    register_diagnostic(span=$call, message="Test smell: assert on the value itself (toBeFalsy(), not.toBe(), not.toContain()) instead of asserting that its negation is true.", severity="error")
+  },
+  truthiness_assertion($actual) as $call where {
+    or { $actual <: `$_ === $_`, $actual <: `$_ !== $_` },
+    register_diagnostic(span=$call, message="Test smell: use toBe() / not.toBe() (or toEqual()) on the two values instead of asserting that a comparison is truthy.", severity="error")
+  },
+  truthiness_assertion($actual) as $call where {
+    $actual <: `$_.includes($_)`,
+    register_diagnostic(span=$call, message="Test smell: use toContain() / not.toContain() instead of asserting that includes() is truthy.", severity="error")
+  },
+  or {
+    `expect(await $locator.$state($...)).$matcher($...)`,
+    `expect(await $locator.$state($...)).not.$matcher($...)`
+  } as $call where {
+    $state <: or {
+      `isVisible`,
+      `isHidden`,
+      `isEnabled`,
+      `isDisabled`,
+      `isChecked`,
+      `isEditable`
+    },
+    $call <: boolean_assertion($_),
+    $call <: within JsModule(items=contains `import $_ from "@playwright/test"`),
+    register_diagnostic(span=$call, message="Test smell: use a web-first assertion (await expect(locator).toBeVisible() and the like), which retries, instead of asserting on a one-off state read.", severity="error")
+  }
+}

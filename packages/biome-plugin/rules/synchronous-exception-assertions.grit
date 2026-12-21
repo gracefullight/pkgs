@@ -1,0 +1,22 @@
+// Test smell: toThrow() calls the function it is given and only catches a
+// synchronous throw. An async callback returns a rejected promise instead of
+// throwing, so `expect(async () => ...).toThrow()` fails even when the code
+// rejects, and `.not.toThrow()` passes whatever the code does. Assert the
+// rejection instead: `await expect(promise).rejects.toThrow()`.
+// Sonar S9072 (synchronous-exception-assertions).
+language js
+
+or {
+  `expect($callback).$matcher($...)`,
+  `expect($callback).not.$matcher($...)`
+} as $call where {
+  $matcher <: or {
+    `toThrow`,
+    `toThrowError`,
+    `toThrowErrorMatchingSnapshot`,
+    `toThrowErrorMatchingInlineSnapshot`
+  },
+  or { $callback <: JsArrowFunctionExpression(), $callback <: JsFunctionExpression() },
+  $callback <: r"(?s)async\b.*",
+  register_diagnostic(span=$callback, message="Test smell: toThrow() only sees synchronous throws, so this async callback is never checked. Use `await expect(promise).rejects.toThrow()`.", severity="error")
+}

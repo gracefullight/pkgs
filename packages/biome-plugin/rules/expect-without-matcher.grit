@@ -1,16 +1,32 @@
-// Test smell: `expect(x);` or `expect(x).toBeTruthy;` never asserts.
+// Test smell: `expect(x);`, `expect(x).toBeTruthy;`, `expect(x).not;` or a
+// bare `expect.soft(x);` / `expect.poll(fn);` never asserts: no matcher is
+// called. Also reports the `await`ed forms and chains that stop at a
+// modifier (`.not`, `.resolves`, `.rejects`) or an uncalled matcher after it.
 // Ported from first-fluke/dahaejo scripts/biome-test-smells/expect-without-matcher.grit.
+// Sonar S2970 (no-incomplete-assertions).
 language js
 
-or {
-  JsExpressionStatement(expression=`expect($value)`),
-  JsExpressionStatement(expression=`expect($value).$matcher`) where {
-    not $matcher <: or {
-      `resolves`,
-      `rejects`,
-      `not`
-    }
+pattern expect_root() {
+  or {
+    `expect($...)`,
+    `expect.soft($...)`,
+    `expect.poll($...)`
   }
-} as $statement where {
+}
+
+pattern incomplete_assertion() {
+  or {
+    expect_root(),
+    JsStaticMemberExpression(object=expect_root()),
+    JsStaticMemberExpression(object=JsStaticMemberExpression(object=expect_root())),
+    JsStaticMemberExpression(object=JsStaticMemberExpression(object=JsStaticMemberExpression(object=expect_root())))
+  }
+}
+
+JsExpressionStatement(expression=$expression) as $statement where {
+  or {
+    $expression <: incomplete_assertion(),
+    $expression <: JsAwaitExpression(argument=incomplete_assertion())
+  },
   register_diagnostic(span=$statement, message="Test smell: expect() without a called matcher asserts nothing.", severity="error")
 }

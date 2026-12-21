@@ -47,7 +47,22 @@ const PRESET_RULES = [
   "vitest-mock-at-module-scope",
   "sensitive-equality",
   "no-console-in-test",
+  "synchronous-exception-assertions",
+  "test-check-exception",
+  "exception-handling",
+  "inverted-assertion-arguments",
+  "composite-assertions",
+  "prefer-specific-assertions",
+  "no-empty-parameterized-test-dataset",
+  "no-duplicate-parameterized-test-case",
+  "explicit-test-skip",
+  "no-empty-test-file",
 ];
+
+// no-empty-test-file runs only on *.test.* / *.spec.* files: setup files, fixtures and
+// helpers under tests/, e2e/ or __tests__/ declare no test case on purpose.
+const TEST_FILE_INCLUDES = ["**/*.test.*", "**/*.spec.*"];
+const TEST_FILE_ONLY_RULES = ["no-empty-test-file"];
 
 // Playwright built-ins turned on for SonarJS S8959 (page.pause), S8783 (force: true),
 // S2925 (waitForTimeout) and as plain bug-catchers.
@@ -111,6 +126,18 @@ describe("api", () => {
 });
 `;
 
+const ASSERTION_RULES_TEST = `import { expect, it } from "vitest";
+
+it("checks the result", async () => {
+  expect(async () => load()).toThrow("boom");
+  expect(4).toBe(calc());
+  expect(a > 0 && b > 0).toBe(true);
+  expect(value).toBe(null);
+  expect(a === b).toBe(true);
+  it.each([])("never runs %s", () => {});
+});
+`;
+
 const SENSITIVE_EQUALITY_TEST = `import { expect, it } from "vitest";
 
 it("formats the order", () => {
@@ -150,6 +177,10 @@ beforeAll(() => {
   writeFileSync(join(tempDir, "src/mocks.test.ts"), VITEST_STABILITY_TEST);
   writeFileSync(join(tempDir, "src/format.test.ts"), SENSITIVE_EQUALITY_TEST);
   writeFileSync(join(tempDir, "src/console.test.ts"), CONSOLE_TEST);
+  writeFileSync(join(tempDir, "src/assertions.test.ts"), ASSERTION_RULES_TEST);
+  writeFileSync(join(tempDir, "src/no-cases.test.ts"), 'describe("todo", () => {});\n');
+  mkdirSync(join(tempDir, "tests"), { recursive: true });
+  writeFileSync(join(tempDir, "tests/setup.ts"), "export const ready = true;\n");
 
   // Nested workspace package with its own config and no node_modules of its own.
   mkdirSync(join(tempDir, "packages/web/tests"), { recursive: true });
@@ -189,7 +220,10 @@ describe("presets/test-rules.json", () => {
 
   it("scopes every plugin and the built-in override to test files", () => {
     for (const plugin of preset.plugins) {
-      expect(plugin.includes).toEqual(TEST_INCLUDES);
+      const name = plugin.path.replace(/^\.\.\/rules\/(.+)\.grit$/, "$1");
+      expect(plugin.includes).toEqual(
+        TEST_FILE_ONLY_RULES.includes(name) ? TEST_FILE_INCLUDES : TEST_INCLUDES,
+      );
     }
     expect(preset.overrides).toHaveLength(1);
     expect(preset.overrides[0]?.includes).toEqual(TEST_INCLUDES);
@@ -258,6 +292,23 @@ describe.skipIf(!presetSupported)(`presets/test-rules.json with Biome ${biomeVer
   it("reports console calls but not console spies", () => {
     const output = runBiomeLint(tempDir, "src/console.test.ts");
     expect(output.match(/Test smell: console output left in a test/g)).toHaveLength(1);
+  });
+
+  it("reports the assertion, structure and parameterized-test rules", () => {
+    const output = runBiomeLint(tempDir, "src/assertions.test.ts");
+    expect(output).toContain("toThrow() only sees synchronous throws");
+    expect(output).toContain("the literal is in the actual position");
+    expect(output).toContain("this assertion checks several conditions at once");
+    expect(output).toContain("use toBeNull() instead of comparing with null");
+    expect(output).toContain("lint/nursery/useExpectEqualityMatcher");
+    expect(output).toContain("this parameterized test has an empty dataset");
+  });
+
+  it("reports test files without a test case, but not setup files under tests/", () => {
+    expect(runBiomeLint(tempDir, "src/no-cases.test.ts")).toContain(
+      "this test file declares no test case",
+    );
+    expect(runBiomeLint(tempDir, "tests/setup.ts")).not.toContain("Test smell");
   });
 
   it("leaves files outside the test globs alone", () => {

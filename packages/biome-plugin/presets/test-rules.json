@@ -69,6 +69,56 @@
       "path": "../rules/no-console-in-test.grit",
       "resolutionKind": "config",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/synchronous-exception-assertions.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/test-check-exception.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/exception-handling.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/inverted-assertion-arguments.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/composite-assertions.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/prefer-specific-assertions.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-empty-parameterized-test-dataset.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-duplicate-parameterized-test-case.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/explicit-test-skip.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/no-empty-test-file.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*"]
     }
   ],
   "overrides": [
@@ -102,7 +152,8 @@
             "useExpectToHaveBeenCalled": "error",
             "useExpectToHaveBeenCalledTimes": "error",
             "useValidTestTitle": "warn",
-            "noPlaywrightUnsafeReferences": "error"
+            "noPlaywrightUnsafeReferences": "error",
+            "useExpectEqualityMatcher": "error"
           },
           "correctness": {
             "noPlaywrightMissingAwait": "error"
