@@ -1,10 +1,26 @@
+import type { WriteStream } from "node:fs";
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { finished } from "node:stream/promises";
 import { deflateSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extract } from "@/extract";
+
+const openedStreams = vi.hoisted(() => [] as WriteStream[]);
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...actual,
+    createWriteStream: (...args: Parameters<typeof actual.createWriteStream>) => {
+      const stream = actual.createWriteStream(...args);
+      openedStreams.push(stream);
+      return stream;
+    },
+  };
+});
 
 function varint(input: number): Buffer {
   let value = BigInt(input);
@@ -52,9 +68,7 @@ describe("synchronous TRP exports", () => {
   });
 
   afterEach(async () => {
-    // Allow asynchronous writers in a regression run against the old implementation to settle.
-    // biome-ignore lint/plugin/sleepy-test: lets a regressed async file writer flush before the temp dir is removed; fake timers cannot flush real fs streams
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await Promise.all(openedStreams.splice(0).map((stream) => finished(stream)));
     vi.restoreAllMocks();
     rmSync(root, { recursive: true, force: true });
   });
