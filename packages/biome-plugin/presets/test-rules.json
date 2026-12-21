@@ -59,6 +59,11 @@
       "path": "../rules/vitest-mock-at-module-scope.grit",
       "resolutionKind": "config",
       "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
+    },
+    {
+      "path": "../rules/sensitive-equality.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**", "tests/**", "e2e/**"]
     }
   ],
   "overrides": [
