@@ -11,38 +11,26 @@ export interface ZoteroProgressWindow {
 
 export interface ZoteroStyles {
   get: (id: string) => unknown;
-  install: (content: string, uri: string, temp: boolean) => Promise<void>;
+  install: (content: { string: string }, uri: string, silent: boolean) => Promise<void>;
 }
 
 export interface ZoteroQuickCopy {
   getContentFromItems: (items: unknown[], format: string) => BiblioResult;
 }
 
-export interface MenuItemOptions {
-  id: string;
-  l10nId?: string;
-  label?: string;
-  icon?: string;
-  commandListener: (event: Event) => void | Promise<void>;
-  condition?: (event: Event) => boolean;
-}
-
-export interface SubMenuOptions {
-  id: string;
-  l10nId?: string;
-  label?: string;
-  icon?: string;
-  children: (MenuItemOptions | SubMenuOptions)[];
-  condition?: (event: Event) => boolean;
-}
-
-export interface ZoteroMenu {
-  registerMenu: (
-    pluginID: string,
-    target: string,
-    options: MenuItemOptions | SubMenuOptions,
-  ) => void;
-  unregisterMenu: (pluginID: string, menuID: string) => void;
+export interface ZoteroMenuManager {
+  registerMenu: (options: {
+    menuID: string;
+    pluginID: string;
+    target: string;
+    menus: {
+      menuType: "menuitem";
+      icon?: string;
+      onShowing: (event: Event, context: { menuElem: Element }) => void;
+      onCommand: (event: Event, context: { items: unknown[] }) => Promise<void>;
+    }[];
+  }) => string | false;
+  unregisterMenu: (id: string) => boolean;
 }
 
 export interface ZoteroPrefs {
@@ -57,7 +45,7 @@ export interface ZoteroAPI {
   Styles: ZoteroStyles;
   QuickCopy: ZoteroQuickCopy;
   ProgressWindow: new () => ZoteroProgressWindow;
-  Menu?: ZoteroMenu;
+  MenuManager?: ZoteroMenuManager;
   Prefs?: ZoteroPrefs;
 }
 
@@ -70,13 +58,7 @@ export interface MozillaComponents {
   interfaces: { nsIClipboardHelper: unknown };
 }
 
-export interface MozillaServices {
-  scriptloader: {
-    loadSubScript: (uri: string) => void;
-  };
-}
-
-export type BiblioResult = { text?: string } | string;
+export type BiblioResult = { text?: string } | string | false;
 
 export interface PluginContext {
   id: string;

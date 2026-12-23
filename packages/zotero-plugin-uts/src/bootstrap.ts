@@ -1,16 +1,7 @@
-import type { MozillaServices, PluginContext, ZoteroAPI } from "@/types";
+import * as ZoteroPluginUTS from "@/index";
+import type { PluginContext, ZoteroAPI } from "@/types";
 
 declare const Zotero: ZoteroAPI;
-declare const Services: MozillaServices;
-
-interface ZoteroPluginUTSModule {
-  startup: (context: PluginContext) => Promise<void>;
-  shutdown: () => void;
-  onWindowLoad: (window: Window) => void;
-  onWindowUnload: (window: Window) => void;
-}
-
-declare const ZoteroPluginUTS: ZoteroPluginUTSModule | undefined;
 
 // biome-ignore lint/suspicious/noShadowRestrictedNames: Zotero plugin bootstrap requires globalThis assignments
 declare const globalThis: {
@@ -32,31 +23,16 @@ globalThis.install = () => {
 
 globalThis.startup = async (context: PluginContext) => {
   log("Starting");
-  Services.scriptloader.loadSubScript(`${context.rootURI}index.global.js`);
-
-  if (typeof ZoteroPluginUTS !== "undefined") {
-    (Zotero as unknown as Record<string, unknown>).ZoteroPluginUTS = ZoteroPluginUTS;
-    await ZoteroPluginUTS.startup(context);
-  }
+  (Zotero as unknown as Record<string, unknown>).ZoteroPluginUTS = ZoteroPluginUTS;
+  await ZoteroPluginUTS.startup(context);
 };
 
-globalThis.onMainWindowLoad = ({ window }: { window: Window }) => {
-  if (typeof ZoteroPluginUTS !== "undefined") {
-    ZoteroPluginUTS.onWindowLoad(window);
-  }
-};
-
-globalThis.onMainWindowUnload = ({ window }: { window: Window }) => {
-  if (typeof ZoteroPluginUTS !== "undefined") {
-    ZoteroPluginUTS.onWindowUnload(window);
-  }
-};
+globalThis.onMainWindowLoad = ({ window }) => ZoteroPluginUTS.onWindowLoad(window);
+globalThis.onMainWindowUnload = ({ window }) => ZoteroPluginUTS.onWindowUnload(window);
 
 globalThis.shutdown = () => {
-  log("Shutting down");
-  if (typeof ZoteroPluginUTS !== "undefined") {
-    ZoteroPluginUTS.shutdown();
-  }
+  ZoteroPluginUTS.shutdown();
+  delete (Zotero as unknown as Record<string, unknown>).ZoteroPluginUTS;
 };
 
 globalThis.uninstall = () => {

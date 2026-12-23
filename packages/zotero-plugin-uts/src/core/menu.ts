@@ -1,75 +1,47 @@
 import { KEY_ID, MENU_ID, MENU_LABEL, PLUGIN_ID, TOOLS_MENU_ID } from "@/constants";
 import { pluginState } from "@/core/plugin-state";
-import type { XULDocument, ZoteroAPI } from "@/types";
+import type { XULDocument, ZoteroAPI, ZoteroPane } from "@/types";
 
 declare const Zotero: ZoteroAPI;
 
-const ZOTERO_8_MENU_TARGETS = {
-  itemContext: "main/library/item",
-  toolsMenu: "main/menubar/tools",
-} as const;
+type Command = (items?: unknown[]) => Promise<void>;
+const registrations: string[] = [];
 
-export function registerMenus(onCommand: () => Promise<void>): void {
-  if (Zotero.Menu) {
-    registerMenusV8(onCommand);
-  } else {
-    registerMenusLegacy(onCommand);
+export function registerMenus(onCommand: Command): void {
+  const manager = Zotero.MenuManager;
+  if (manager) {
+    for (const [menuID, target] of [
+      [MENU_ID, "main/library/item"],
+      [TOOLS_MENU_ID, "main/menubar/tools"],
+    ]) {
+      const id = manager.registerMenu({
+        menuID,
+        pluginID: PLUGIN_ID,
+        target,
+        menus: [
+          {
+            menuType: "menuitem",
+            icon: pluginState.rootURI ? `${pluginState.rootURI}icon.svg` : undefined,
+            onShowing: (_, { menuElem }) => menuElem.setAttribute("label", MENU_LABEL),
+            onCommand: (_, { items }) => onCommand(items),
+          },
+        ],
+      });
+      if (id) registrations.push(id);
+    }
+  }
+  for (const win of Zotero.getMainWindows()) {
+    addToWindow(win, onCommand);
   }
 }
 
 export function unregisterMenus(): void {
-  if (Zotero.Menu) {
-    unregisterMenusV8();
-  } else {
-    unregisterMenusLegacy();
+  for (const id of registrations.splice(0)) {
+    Zotero.MenuManager?.unregisterMenu(id);
   }
-}
-
-function registerMenusV8(onCommand: () => Promise<void>): void {
-  const iconPath = pluginState.rootURI ? `${pluginState.rootURI}icon.svg` : undefined;
-
-  Zotero.Menu?.registerMenu(PLUGIN_ID, ZOTERO_8_MENU_TARGETS.itemContext, {
-    id: MENU_ID,
-    label: MENU_LABEL,
-    icon: iconPath,
-    commandListener: onCommand,
-  });
-
-  Zotero.Menu?.registerMenu(PLUGIN_ID, ZOTERO_8_MENU_TARGETS.toolsMenu, {
-    id: TOOLS_MENU_ID,
-    label: MENU_LABEL,
-    icon: iconPath,
-    commandListener: onCommand,
-  });
-
   for (const win of Zotero.getMainWindows()) {
-    addKeyboardShortcut(win.document as XULDocument, onCommand);
+    removeFromWindow(win);
   }
-
-  Zotero.debug("UTS Citation: Registered menus via Zotero 8 API");
-}
-
-function unregisterMenusV8(): void {
-  Zotero.Menu?.unregisterMenu(PLUGIN_ID, MENU_ID);
-  Zotero.Menu?.unregisterMenu(PLUGIN_ID, TOOLS_MENU_ID);
-  for (const win of Zotero.getMainWindows()) {
-    win.document.getElementById(KEY_ID)?.remove();
-  }
-  Zotero.debug("UTS Citation: Unregistered menus via Zotero 8 API");
-}
-
-function registerMenusLegacy(onCommand: () => Promise<void>): void {
-  for (const win of Zotero.getMainWindows()) {
-    addMenusToWindow(win, onCommand);
-  }
-  Zotero.debug("UTS Citation: Registered menus via legacy API");
-}
-
-function unregisterMenusLegacy(): void {
-  for (const win of Zotero.getMainWindows()) {
-    removeMenusFromWindow(win);
-  }
-  Zotero.debug("UTS Citation: Unregistered menus via legacy API");
 }
 
 function addMenusToWindow(window: Window, onCommand: () => Promise<void>): void {
@@ -154,8 +126,12 @@ function createMenuItem(document: XULDocument): Element {
   return menuItem;
 }
 
-export function addToWindow(window: Window, onCommand: () => Promise<void>): void {
-  if (Zotero.Menu) {
+export function addToWindow(window: Window, command: Command): void {
+  const onCommand = () => {
+    const pane = (window as Window & { ZoteroPane?: ZoteroPane }).ZoteroPane;
+    return command(pane?.getSelectedItems() ?? []);
+  };
+  if (Zotero.MenuManager) {
     addKeyboardShortcut(window.document as XULDocument, onCommand);
   } else {
     addMenusToWindow(window, onCommand);
@@ -163,7 +139,7 @@ export function addToWindow(window: Window, onCommand: () => Promise<void>): voi
 }
 
 export function removeFromWindow(window: Window): void {
-  if (Zotero.Menu) {
+  if (Zotero.MenuManager) {
     window.document.getElementById(KEY_ID)?.remove();
   } else {
     removeMenusFromWindow(window);

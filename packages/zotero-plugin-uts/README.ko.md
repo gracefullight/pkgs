@@ -24,8 +24,7 @@ Zotero에서 UTS APA 7th 형식의 참고문헌을 클립보드에 복사하는 
 
 ## 호환성
 
-- Zotero 7.0+
-- Zotero 8.x
+- Zotero 7.0–11.x
 
 ## 사용 방법
 

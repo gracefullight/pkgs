@@ -9,5 +9,5 @@ export function getBibliographyFormat(styleId: string): string {
 }
 
 export function extractTextFromBiblio(biblio: BiblioResult): string {
-  return typeof biblio === "string" ? biblio : biblio.text || "";
+  return typeof biblio === "string" ? biblio : (biblio && biblio.text) || "";
 }
