@@ -11,7 +11,7 @@ export interface ZoteroProgressWindow {
 
 export interface ZoteroStyles {
   get: (id: string) => unknown;
-  install: (content: { url: string }, uri: string, silent: boolean) => Promise<void>;
+  install: (content: { string: string }, uri: string, silent: boolean) => Promise<void>;
 }
 
 export interface ZoteroQuickCopy {
