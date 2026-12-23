@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "UTS APA 7th Citation",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Copy bibliography in UTS APA 7th format to clipboard",
   "author": "gracefullight",
   "homepage_url": "https://github.com/gracefullight/pkgs/tree/main/packages/zotero-plugin-uts",
@@ -18,7 +18,7 @@
       "id": "uts-citation@gracefullight.dev",
       "update_url": "https://raw.githubusercontent.com/gracefullight/pkgs/main/packages/zotero-plugin-uts/updates.json",
       "strict_min_version": "7.0",
-      "strict_max_version": "8.0.*"
+      "strict_max_version": "11.*"
     }
   }
 }

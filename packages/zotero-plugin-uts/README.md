@@ -26,8 +26,7 @@ A Zotero plugin that copies bibliography in UTS APA 7th format to clipboard.
 
 ## Compatibility
 
-- Zotero 7.0+
-- Zotero 8.x
+- Zotero 7.0–11.x
 
 ## Usage
 

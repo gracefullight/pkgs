@@ -322,14 +322,14 @@ jobs:
           UPDATE_FILE='packages/zotero-plugin-uts/updates.json'
 
           # Update updates.json using jq
-          cat "$UPDATE_FILE" | jq --arg v "$VERSION" --arg t "$TAG" '
+          cat "$UPDATE_FILE" | jq --arg v "$VERSION" --arg t "$TAG" --slurpfile manifest packages/zotero-plugin-uts/addon/manifest.json '
             .addons["uts-citation@gracefullight.dev"].updates |= . + [{
               "version": $v,
               "update_link": ("https://github.com/gracefullight/pkgs/releases/download/\($t)/zotero-plugin-uts@\($v).xpi"),
               "applications": {
                 "zotero": {
-                  "strict_min_version": "7.0",
-                  "strict_max_version": "8.*"
+                  "strict_min_version": $manifest[0].applications.zotero.strict_min_version,
+                  "strict_max_version": $manifest[0].applications.zotero.strict_max_version
                 }
               }
             }]

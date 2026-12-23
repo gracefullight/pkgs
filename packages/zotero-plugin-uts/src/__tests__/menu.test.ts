@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KEY_ID } from "@/constants";
 import { addToWindow, registerMenus, removeFromWindow, unregisterMenus } from "@/core/menu";
 
-describe("Zotero 8 keyboard shortcut", () => {
+describe("Zotero menus and keyboard shortcut", () => {
   let key: {
     id: string;
     setAttribute: ReturnType<typeof vi.fn>;
@@ -24,16 +24,17 @@ describe("Zotero 8 keyboard shortcut", () => {
       ),
       createXULElement: vi.fn(() => key),
     };
-    window = { document } as unknown as Window;
+    window = { document, ZoteroPane: { getSelectedItems: () => ["local"] } } as unknown as Window;
     onCommand = vi.fn(async () => {});
     vi.stubGlobal("Zotero", {
       debug: vi.fn(),
       getMainWindows: () => [window],
-      Menu: { registerMenu: vi.fn(), unregisterMenu: vi.fn() },
+      MenuManager: { registerMenu: vi.fn(({ menuID }) => menuID), unregisterMenu: vi.fn() },
     });
   });
 
   afterEach(() => {
+    unregisterMenus();
     vi.unstubAllGlobals();
   });
 
@@ -43,7 +44,24 @@ describe("Zotero 8 keyboard shortcut", () => {
     expect(key.id).toBe(KEY_ID);
     expect(key.setAttribute).toHaveBeenCalledWith("modifiers", "accel,shift");
     expect(key.setAttribute).toHaveBeenCalledWith("key", "U");
-    expect(key.addEventListener).toHaveBeenCalledWith("command", onCommand);
+    key.addEventListener.mock.calls[0][1]();
+    expect(onCommand).toHaveBeenCalledWith(["local"]);
+  });
+
+  it("passes the invoking tab selection to both commands and releases menu IDs", () => {
+    registerMenus(onCommand);
+    const manager = globalThis.Zotero.MenuManager;
+    const calls = vi.mocked(manager.registerMenu).mock.calls;
+    expect(calls.map(([options]) => options.target)).toEqual([
+      "main/library/item",
+      "main/menubar/tools",
+    ]);
+    for (const [options] of calls) {
+      options.menus[0].onCommand({}, { items: ["tab"] });
+      expect(onCommand).toHaveBeenLastCalledWith(["tab"]);
+    }
+    unregisterMenus();
+    expect(manager.unregisterMenu).toHaveBeenCalledTimes(2);
   });
 
   it("registers the shortcut in a newly opened window", () => {

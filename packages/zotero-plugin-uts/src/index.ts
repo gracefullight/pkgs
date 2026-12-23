@@ -14,7 +14,7 @@ import type { PluginContext, ZoteroAPI } from "@/types";
 
 declare const Zotero: ZoteroAPI;
 
-const handleCopyCitation = async () => copyCitation();
+const handleCopyCitation = copyCitation;
 
 export function onWindowLoad(window: Window): void {
   addToWindow(window, handleCopyCitation);

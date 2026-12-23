@@ -31,13 +31,7 @@ async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-export async function copyCitationCore(): Promise<CopyResult> {
-  const pane = Zotero.getActiveZoteroPane();
-  if (!pane) {
-    return { success: false, error: "No active pane" };
-  }
-
-  const items = pane.getSelectedItems();
+export async function copyCitationCore(items = Zotero.getActiveZoteroPane()?.getSelectedItems()): Promise<CopyResult> {
   if (!items || items.length === 0) {
     return { success: false, error: "No items selected" };
   }
@@ -54,9 +48,9 @@ export async function copyCitationCore(): Promise<CopyResult> {
   return { success: true, count: items.length };
 }
 
-export async function copyCitation(): Promise<void> {
+export async function copyCitation(items?: unknown[]): Promise<void> {
   try {
-    const result = await copyCitationCore();
+    const result = await copyCitationCore(items);
 
     if (result.success) {
       showNotification(formatCitationMessage(result.count));
