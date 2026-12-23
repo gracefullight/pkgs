@@ -31,7 +31,9 @@ async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-export async function copyCitationCore(items = Zotero.getActiveZoteroPane()?.getSelectedItems()): Promise<CopyResult> {
+export async function copyCitationCore(
+  items = Zotero.getActiveZoteroPane()?.getSelectedItems(),
+): Promise<CopyResult> {
   if (!items || items.length === 0) {
     return { success: false, error: "No items selected" };
   }
