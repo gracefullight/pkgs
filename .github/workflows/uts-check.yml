@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y xclip
           mkdir -p /tmp/profile/extensions /tmp/data /tmp/probe
           cp packages/zotero-plugin-uts/*.xpi /tmp/profile/extensions/uts-citation@gracefullight.dev.xpi
-          jq '.name="Probe"|.applications.zotero={id:"probe@example.org",strict_min_version:"11.0",strict_max_version:"11.*"}|del(.icons)' packages/zotero-plugin-uts/addon/manifest.json > /tmp/probe/manifest.json
+          jq '.name="Probe"|.applications.zotero.id="probe@gracefullight.dev"|del(.icons)' packages/zotero-plugin-uts/addon/manifest.json > /tmp/probe/manifest.json
           cat > /tmp/profile/user.js <<'PREF'
           user_pref("extensions.autoDisableScopes", 0);
           user_pref("extensions.zotero.dataDir", "/tmp/data");
@@ -53,6 +53,7 @@ jobs:
               await win.ZoteroPane.selectItem(item.id);
               const key = win.document.getElementById("uts-citation-key");
               Zotero.debug("PROBE selected " + win.ZoteroPane.getSelectedItems().length + " key " + key + "\n");
+              key.doCommand();
               for (const target of ["main/library/item", "main/menubar/tools"]) {
                 const popup = win.document.createXULElement("menupopup");
                 win.document.documentElement.appendChild(popup);
@@ -64,19 +65,19 @@ jobs:
                 Zotero.debug("PROBE " + target + " " + cmd);
                 cmd.doCommand();
               }
-              key.doCommand();
             }).catch(e=>Zotero.debug("PROBE ERROR "+e+" "+e.stack+"\n"));
           }
           JS
-          (cd /tmp/probe && zip /tmp/profile/extensions/probe@example.org.xpi *)
+          (cd /tmp/probe && zip /tmp/profile/extensions/probe@gracefullight.dev.xpi *)
           xvfb-run -a bash -c '
             timeout 40 ./Zotero_linux-x86_64/zotero -no-remote -profile /tmp/profile -ZoteroDebugText > /tmp/log 2>&1 &
             pid=$!
-            tail -F /tmp/log | timeout 22 grep -m3 "UTS Citation: Copied" 
+            tail -F /tmp/log | timeout 16 grep -m3 "UTS Citation: Copied" 
             xclip -selection clipboard -o > /tmp/text
             kill $pid || true
           '
           grep -Ei 'PROBE|UTS Citation|uts-citation|MenuAPI|exception|Javascript error' /tmp/log | tail -70
+          jq '.addons[] | [.id,.active,.appDisabled,.userDisabled]' /tmp/profile/extensions.json
           tail -10 /tmp/log
           cat /tmp/text
           grep -i 'Example.*2026.*Isolated citation' /tmp/text
