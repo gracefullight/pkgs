@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/gracefullight/pkgs/compare/zotero-plugin-uts@0.1.6...zotero-plugin-uts@0.1.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **zotero-plugin-uts:** support Zotero 11 library tabs and citations ([#103](https://github.com/gracefullight/pkgs/issues/103)) ([aaf2eb9](https://github.com/gracefullight/pkgs/commit/aaf2eb9915c32de49f2924eb85217b20c86de456))
+
 ## [0.1.6](https://github.com/gracefullight/pkgs/compare/zotero-plugin-uts@0.1.5...zotero-plugin-uts@0.1.6) (2026-12-20)
 
 
